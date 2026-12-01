@@ -25,14 +25,12 @@ type ValidationLimits struct {
 	MaxTagsLength     int
 	MaxTagsPerEvent   int
 	MaxTagElements    int
-	MaxFutureSeconds  int
+	MaxFutureSeconds  int64
 	OldestEventTime   int64
 	RelayStartupTime  time.Time
 	MaxMetadataLength int
 	AllowedKinds      map[int]bool
 	RequiredTags      map[int][]string
-	MaxCreatedAt      int64
-	MinCreatedAt      int64
 }
 
 // PluginValidator implements EventValidator
@@ -61,8 +59,8 @@ func NewPluginValidator(cfg *config.Config, database *storage.DB) *PluginValidat
 		MaxTagsLength:     10000,
 		MaxTagsPerEvent:   256,
 		MaxTagElements:    16,
-		MaxFutureSeconds:  300,
-		OldestEventTime:   1609459200, // Jan 1, 2021
+		MaxFutureSeconds:  constants.MaxFutureEventSeconds,
+		OldestEventTime:   constants.OldestAcceptedEventTime,
 		RelayStartupTime:  time.Now(),
 		MaxMetadataLength: 10000,
 		AllowedKinds: map[int]bool{
@@ -292,8 +290,6 @@ func NewPluginValidator(cfg *config.Config, database *storage.DB) *PluginValidat
 			// NIP-66 Relay Discovery
 			30166: {"d"}, // Relay Discovery requires "d" tag (relay URL)
 		},
-		MaxCreatedAt: time.Now().Unix() + 300,    // 5 minutes in future
-		MinCreatedAt: time.Now().Unix() - 172800, // 2 days in past
 	}
 
 	return &PluginValidator{
