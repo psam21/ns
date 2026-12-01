@@ -32,7 +32,7 @@
     "debug": "^4.4.3",
     "file-type": "^22.0.2",
     "fluent-ffmpeg": "^2.1.3",
-    "follow-redirects": "^1.16.0",
+    "follow-redirects": "^1.16.3",
     "generate-password": "^1.7.1",
     "http-errors": "^2.0.1",
     "koa": "^3.2.1",
@@ -47,7 +47,7 @@
     "mkdirp": "^3.0.1",
     "nanoid": "^6.0.1",
     "nostr-tools": "^2.24.3",
-    "sharp": "^0.35.4",
+    "sharp": "^0.35.6",
     "socks-proxy-agent": "^10.1.0",
     "ws": "^8.21.3",
     "yaml": "^2.9.0"
@@ -77,15 +77,13 @@
   "packageManager": "pnpm@9.12.0",
   "pnpm": {
     "overrides": {
-      "qs": "^6.16.0",
-      "decode-uri-component": "^0.5.0",
-      "stream-json": "^3.5.0",
-      "ip-address": "^10.5.1",
-      "brace-expansion": "^5.0.12"
-    },
-    "patchedDependencies": {
-      "minio@8.0.7": "patches/minio@8.0.7.patch",
-      "stream-json@3.6.0": "patches/stream-json@3.6.0.patch"
+      "qs": "^6.16.1",
+      "decode-uri-component": "^0.5.1",
+      "stream-json": "^3.7.0",
+      "ip-address": "^10.7.7",
+      "brace-expansion": "^5.0.12",
+      "fast-xml-parser": "^5.12.1",
+      "zod": "^4.6.7"
     }
   }
 }
