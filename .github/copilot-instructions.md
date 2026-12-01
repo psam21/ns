@@ -831,6 +831,7 @@ re-check the `using:` line rather than trusting this list.
 - **Gate what you would otherwise only catch by chance.** 25 Go files had drifted out of `gofmt` compliance invisibly.
 - **An endpoint that accepts malformed input makes a broken payload look working.** The first webhook notifier emitted invalid JSON and `curl` reported HTTP 200 because the receiver never parsed the body. `0xE01B24` is not a JSON integer, so `jq --argjson` rejected the whole payload and the alert silently never sent. A test that observes *that something was sent* is not a test; parse what arrived.
 - **Put anything you maintain in the deploy script.** Assets that are not deployed are not deployed.
+- **Stream long output with `tee`; never `> logfile`.** A silent redirect turns a 5-minute deploy into a prompt that looks hung, and the operator's first move is a second shell to check. Keep scratch files in a gitignored `.tmp/` inside the project — `/tmp` is never pruned and grows on the operator's machine forever. A pipeline reports the last command's status, so read `PIPESTATUS[0]` for the real exit code.
 - **One symptom can have two causes, and fixing one looks like total failure.** "Author filter returns nothing" was a dropped predicate *and* a 92-second non-indexable scan. Fixing the first produced a change that was correct, reviewed, deployed, tested — and still failed. The conclusion "my diagnosis was wrong" is wrong; the diagnosis was incomplete. **Enumerate the full chain that must work before declaring the first break sufficient.**
 - **`= ANY(ARRAY[...])` and `= ANY($1)` both cannot use a btree index.** `IN (...)` can, and the planner will not rewrite one into the other. Measured: 92,101 ms and 5,528 ms versus 2.6 ms and 1.3 ms. Never write `= ANY` for an equality filter.
 - **"Not reached by the function I fixed" is not "not reached."** The NIP-45 path was recorded as dead because a grep in the file being edited found no callers; it was called from `nip45.go` on every COUNT. Grep the whole module, then read the call sites.
@@ -846,6 +847,27 @@ before committing. Prefer direct commits to `main` for validated work unless a
 pull request is explicitly requested. Review NIP specifications before changing
 validators or the advertised registry, and add or update focused tests whenever
 behaviour changes.
+
+### Streaming output and temporary files
+
+**Stream long output; never redirect it to a file and read it back.** Use
+`tee` so the operator watches progress live and a copy is still kept:
+
+```bash
+AWS_HOST=... AWS_KEY=... ./deploy/ns-deploy-full.sh 2>&1 | tee .tmp/deploy.log
+```
+
+A bare `> file` hides a 5-minute deploy behind a silent prompt, and the first
+thing anyone does is open a second shell to find out whether it is stuck.
+`PIPESTATUS[0]` carries the real exit status through the pipe — a pipeline
+reports `tee`'s status, not the deploy's, so check it explicitly.
+
+**Keep temporary files inside the project, in a gitignored `.tmp/`.** The repo
+ignores `.tmp/` and `temp/` at the root, and `tmp/`/`.tmp/` under `relay/`. Do
+not write scratch files to `/tmp` or `~`: nothing prunes them, they are
+invisible to the project, and they accumulate on the operator's machine
+indefinitely. Create `.tmp/`, write there, and delete what you created when the
+task ends.
 
 Never commit host IP addresses, private key paths, database passwords, or
 complete connection URLs.

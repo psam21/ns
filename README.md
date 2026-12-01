@@ -191,8 +191,12 @@ repository:
 ```bash
 export AWS_HOST='user@example-host'
 export AWS_KEY="$HOME/.ssh/your-relay-key.pem"
-./deploy/ns-deploy-full.sh
+./deploy/ns-deploy-full.sh 2>&1 | tee .tmp/deploy.log
 ```
+
+Stream the output with `tee` rather than redirecting it to a file — a silent
+redirect makes a multi-minute deploy look hung. `.tmp/` is gitignored; keep
+scratch files there rather than in `/tmp`, and delete them when you are done.
 
 Optional `RELAY_BACKUP_RETAIN` and `BLOSSOM_BACKUP_RETAIN` values retain that
 many successful on-host backups; both default to `0`. Set
