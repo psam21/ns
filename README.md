@@ -137,6 +137,16 @@ go run ./cmd start --config config.yaml
 
 The web templates and static assets are loaded from disk at runtime. Changes under `relay/web/templates` or `relay/web/static` therefore do not require recompiling the Go binary, although a service restart is a safe way to reload them in production.
 
+### Dashboard end-to-end tests
+
+The dashboard interactions have a hermetic end-to-end suite that loads the shipped `relay/web/static/script.js` against a minimal DOM and drives the real event handlers:
+
+```bash
+./relay/web/static/test/run_dashboard_e2e.sh
+```
+
+It covers theme switching and persistence, NIP and event-kind filtering, copy-to-clipboard with toast notifications, event-kind visualization and telemetry states, stats rendering, and the WebSocket endpoint surface. It needs Node only — no browser, no network, no live relay — so it is safe to run on every change. It runs in CI (the `dashboard` job) and inside `./tests/nips/run_coverage.sh --static`.
+
 ## NIP integration tests
 
 The NIP scripts are network integration tests. Run them only against a disposable local relay or a specifically authorized test relay; they publish and delete events. The suite contains 36 shell scripts (34 numbered NIP scripts plus 2 project extensions: `test_nip_nostr_web.sh` and `test_nip_time_capsules.sh`) covering core protocol behavior, authentication, encryption, event kinds, metadata, specialized extensions, and project-specific protocols.

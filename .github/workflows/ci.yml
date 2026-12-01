@@ -171,7 +171,7 @@ jobs:
         run: pnpm build
 
   dashboard:
-    name: Dashboard JavaScript syntax
+    name: Dashboard JavaScript syntax and E2E
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -184,6 +184,22 @@ jobs:
 
       - name: Check dashboard JavaScript syntax
         run: node --check relay/web/static/script.js
+
+      # End-to-end coverage for the dashboard interactions (issue #131):
+      # theme switching, NIP and event-kind filtering, copy-to-clipboard and
+      # toasts, telemetry rendering, and the WebSocket endpoint surface.
+      #
+      # The suite loads the shipped script.js against a minimal DOM, so it
+      # needs Node only -- no browser download, no live relay, no network.
+      # That is deliberate: a Playwright/Cypress setup would add a browser to
+      # every run of this job for a dashboard whose entire state surface is a
+      # handful of element ids.
+      #
+      # It is a separate step rather than a separate job so a syntax failure
+      # and a behaviour failure stay distinguishable in the CI UI without
+      # paying for a second checkout and Node setup.
+      - name: Run dashboard E2E suite
+        run: ./relay/web/static/test/run_dashboard_e2e.sh
 
   nip-coverage:
     name: Validate NIP coverage matrix

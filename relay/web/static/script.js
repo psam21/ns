@@ -150,7 +150,7 @@ class RelayDashboard {
     });
   }
 
-  setEventTelemetryState(status, message) {
+  setEventTelemetryState(status, message, options = {}) {
     const normalizedStatus = status || 'warming';
     const state = document.getElementById('kind-state');
     if (state) {
@@ -164,7 +164,11 @@ class RelayDashboard {
     const detail = empty.querySelector('small');
     if (title) title.textContent = normalizedStatus.replace(/-/g, ' ');
     if (detail) detail.textContent = message || 'Telemetry is not available yet.';
-    empty.classList.remove('is-hidden');
+    // The panel is only hidden once kinds have actually rendered. It used to be
+    // removed unconditionally, which un-hid it immediately after the caller had
+    // just hidden it, so the "warming" placeholder stayed on screen next to a
+    // populated registry.
+    empty.classList.toggle('is-hidden', Boolean(options.hidden));
   }
 
   async updateEventKinds() {
@@ -204,8 +208,7 @@ class RelayDashboard {
       }
 
       this.renderKindRows(container, allItems, total);
-      document.getElementById('top-kinds-empty')?.classList.add('is-hidden');
-      this.setEventTelemetryState(payload.status || 'ready', payload.message || 'Archive telemetry is current.');
+      this.setEventTelemetryState(payload.status || 'ready', payload.message || 'Archive telemetry is current.', { hidden: true });
     } catch (error) {
       console.warn('Failed to update event kinds:', error);
       this.setEventTelemetryState('unavailable', 'The archive service is not responding; live relay metrics remain active.');

@@ -161,6 +161,16 @@ if [[ -f "$RELAY_ROOT/web/static/script.js" ]]; then
     fi
 fi
 
+# The dashboard E2E suite (issue #131) is cheap, hermetic and Node-only, so it
+# belongs in the static gate rather than behind a flag.
+if [[ -x "$RELAY_ROOT/web/static/test/run_dashboard_e2e.sh" ]]; then
+    if "$RELAY_ROOT/web/static/test/run_dashboard_e2e.sh"; then
+        printf 'PASS: dashboard E2E suite\n'
+    else
+        fail 'dashboard E2E suite failed'
+    fi
+fi
+
 if (cd "$RELAY_ROOT" && go test ./...); then
     printf 'PASS: Go unit test suite\n'
 else

@@ -90,11 +90,22 @@ go build ./...
 gofmt -l ./internal/ ./cmd/          # must print nothing
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o bin/relay-arm64 ./cmd
 node --check web/static/script.js
+./web/static/test/run_dashboard_e2e.sh   # dashboard E2E suite (issue #131)
 ```
 
 The `gofmt` check is a CI gate (`fmt` job). 25 Go files had drifted out of
 compliance invisibly, which means a real formatting error in a new change
 cannot be told apart from existing noise.
+
+The dashboard E2E suite is also a CI gate (the `dashboard` job) and runs inside
+`./tests/nips/run_coverage.sh --static`. It loads the shipped `script.js`
+against a minimal DOM in `web/static/test/dom.mjs` and drives the real event
+handlers, so it needs Node only — no browser, no network, no live relay. Prefer
+extending it over adding a browser runner: the dashboard's whole state surface
+is a handful of element ids, and a Playwright/Cypress setup would add a browser
+download to every CI run and to the deploy host for very little extra coverage.
+The harness is deliberately minimal; if a test needs a DOM feature it does not
+implement, add it there rather than working around it in the test.
 
 ### Blossom
 
