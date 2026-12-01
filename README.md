@@ -53,7 +53,7 @@ Nostr clients (desktop, web, and mobile)
 
 The relay advertises **77 supported NIP identifiers** through NIP-11 and the dashboard. The canonical source is [`relay/internal/constants/relay_metadata.go`](relay/internal/constants/relay_metadata.go); the dashboard renders the complete registry in a searchable, internally scrollable panel.
 
-An advertised NIP is a protocol-surface declaration, not a claim that every part of the specification is enforced by a dedicated validator. Relay behavior is implemented across the connection, filter, validation, storage, and web packages. The integration test inventory is documented in [`relay/tests/nips/README.md`](relay/tests/nips/README.md), and the broader status and upgrade matrix is in [`docs/NIP-Tracking.md`](docs/NIP-Tracking.md).
+An advertised NIP is a protocol-surface declaration, not a claim that every part of the specification is enforced by a dedicated validator. Relay behavior is implemented across the connection, filter, validation, storage, and web packages. The integration test inventory is documented in [`relay/tests/nips/README.md`](relay/tests/nips/README.md), and the full registry, coverage matrix, and per-area implementation notes live in [`.github/copilot-instructions.md`](.github/copilot-instructions.md).
 
 The current registry includes: NIP-01, NIP-02, NIP-05, NIP-07, NIP-09, NIP-10, NIP-11, NIP-13, NIP-17, NIP-18, NIP-19, NIP-21, NIP-22, NIP-23, NIP-24, NIP-25, NIP-27, NIP-29, NIP-30, NIP-32, NIP-34, NIP-35, NIP-36, NIP-37, NIP-38, NIP-39, NIP-40, NIP-42, NIP-43, NIP-44, NIP-45, NIP-46, NIP-47, NIP-48, NIP-49, NIP-50, NIP-51, NIP-52, NIP-53, NIP-5A, NIP-54, NIP-56, NIP-57, NIP-58, NIP-59, NIP-60, NIP-61, NIP-62, NIP-64, NIP-65, NIP-66, NIP-67, NIP-69, NIP-70, NIP-71, NIP-75, NIP-77, NIP-78, NIP-84, NIP-85, NIP-86, NIP-87, NIP-88, NIP-89, NIP-92, NIP-94, NIP-98, NIP-99, NIP-7D, NIP-A0, NIP-A4, NIP-B0, NIP-C0, NIP-F4, NIP-CC, NIP-C7, and NIP-B7.
 
@@ -102,24 +102,31 @@ and the engineering lessons from production incidents.
 │   ├── relay.service            # Relay systemd unit
 │   ├── blossom.service          # Blossom systemd unit
 │   ├── Caddyfile                # TLS reverse proxy configuration
+│   ├── ns-deploy-full.sh        # Transactional deploy (health gate + rollback)
+│   ├── relay-memory-watch.sh    # Health watcher (exit 0/1/2)
+│   ├── relay-alert.sh           # Edge-triggered webhook notifier
+│   ├── relay-watch.service/.timer  # 5-minute health timer
+│   ├── relay-recover.service    # SIGKILL-then-start recovery unit
 │   └── test_relay.sh            # Relay smoke-test suite
 ├── blossom/                     # Blossom media service and administration UI
 │   ├── src/                     # Server source (TypeScript)
 │   ├── admin/                   # Admin dashboard (React)
 │   └── public/                  # Upload UI
-└── relay/                       # Nostr relay source
-    ├── internal/
-    │   ├── constants/           # Relay metadata and supported NIPs
-    │   ├── relay/               # WebSocket handling and validation
-    │   ├── storage/             # PostgreSQL storage layer
-    │   └── web/                 # Dashboard handlers, templates, and assets
-    ├── tests/nips/              # Full registry matrix, integration scripts, and runners
-    └── cmd/                     # CLI entry point
+├── relay/                       # Nostr relay source
+│   ├── internal/
+│   │   ├── constants/           # Relay metadata and supported NIPs
+│   │   ├── relay/               # WebSocket handling and validation
+│   │   ├── storage/             # PostgreSQL storage layer
+│   │   └── web/                 # Dashboard handlers, templates, and assets
+│   ├── tests/nips/              # Full registry matrix, integration scripts, and runners
+│   ├── web/static/test/         # Dashboard E2E suite (Node-only)
+│   └── cmd/                     # CLI entry point
+└── scripts/                     # Rollback test and 12-row validation matrix
 ```
 
 ## Local development
 
-The relay requires Go 1.25 or newer and PostgreSQL for storage. From the repository root:
+The relay requires Go 1.26 or newer (as declared in [`relay/go.mod`](relay/go.mod)) and PostgreSQL for storage. From the repository root:
 
 ```bash
 cd relay
@@ -149,7 +156,7 @@ It covers theme switching and persistence, NIP and event-kind filtering, copy-to
 
 ## NIP integration tests
 
-The NIP scripts are network integration tests. Run them only against a disposable local relay or a specifically authorized test relay; they publish and delete events. The suite contains 36 shell scripts (34 numbered NIP scripts plus 2 project extensions: `test_nip_nostr_web.sh` and `test_nip_time_capsules.sh`) covering core protocol behavior, authentication, encryption, event kinds, metadata, specialized extensions, and project-specific protocols.
+The NIP scripts are network integration tests. Run them only against a disposable or explicitly authorized relay; they publish and delete events. The suite contains 38 shell scripts: 34 numbered NIP scripts, 2 project extensions (`test_nip_nostr_web.sh` and `test_nip_time_capsules.sh`), and 2 runners (`run_all.sh`, `run_coverage.sh`). `run_all.sh` executes the 26 scripts the coverage matrix classifies as `integration` and **names every script it skips**, so a partial run cannot look complete.
 
 From the `relay/` directory, after starting a test relay:
 
@@ -190,7 +197,8 @@ export AWS_KEY="$HOME/.ssh/your-relay-key.pem"
 Optional `RELAY_BACKUP_RETAIN` and `BLOSSOM_BACKUP_RETAIN` values retain that
 many successful on-host backups; both default to `0`. Set
 `BLOSSOM_UPLOAD_PROBE=n` only when the authenticated upload check is being
-performed manually.
+performed manually. `RELAY_PREFLIGHT_STRICT=1` aborts when the host is already
+unhealthy instead of restarting a degraded relay.
 
 The production service uses `/opt/relay/relay-arm64`, `/opt/relay/config.yaml`, `/opt/relay/web/templates/`, `/opt/relay/web/static/`, and `/opt/relay/.env`. Credentials remain outside the repository and are injected through the systemd environment file. Deploy the binary and web files using your authorized host access, then verify with:
 
@@ -201,6 +209,16 @@ curl -H "Accept: application/nostr+json" https://relay.epochshield.com
 curl https://relay.epochshield.com/api/stats
 curl https://relay.epochshield.com/api/events
 ```
+
+The script's own verification is not proof — check the public surface independently, and confirm the deployed commit matches what you pushed:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 15 https://relay.epochshield.com/
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 15 https://blossom.epochshield.com/
+ssh <host> cat /opt/relay/.last-commit      # must equal the commit you deployed
+```
+
+[`deploy/verify_event_telemetry.sh`](deploy/verify_event_telemetry.sh) is a read-only dashboard-telemetry check, and [`scripts/validation-matrix.sh`](scripts/validation-matrix.sh) runs the full 12-row validation matrix (rows 8 and 12 touch production).
 
 Build the Blossom service with:
 

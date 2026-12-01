@@ -22,7 +22,7 @@ The public brand is **relay.epochshield.com**. The codebase originated from upst
 |---|---|
 | GitHub repository | `https://github.com/psam21/ns.git` |
 | Primary branch | `main` |
-| Relay Go version | Go 1.25 or newer, as declared in `relay/go.mod` |
+| Relay Go version | Go 1.26.10, as declared in `relay/go.mod` |
 | Go module path | `github.com/Shugur-Network/relay` — **compatibility-sensitive, do not mass-replace** |
 | Relay service path | `/opt/relay/relay-arm64` |
 | Relay configuration | `/opt/relay/config.yaml` |
@@ -443,9 +443,10 @@ client-only or external-service NIPs into relay conformance tests.
 
 ### Integration suite
 
-36 shell scripts live in `relay/tests/nips/` (34 numbered NIP scripts plus
-`test_nip_nostr_web.sh` and `test_nip_time_capsules.sh`). They publish events
-and sometimes delete them.
+38 shell scripts live in `relay/tests/nips/`: 34 numbered NIP scripts,
+`test_nip_nostr_web.sh`, `test_nip_time_capsules.sh`, and the two runners
+(`run_all.sh`, `run_coverage.sh`). The NIP scripts publish events and sometimes
+delete them.
 
 ```bash
 cd relay
@@ -461,12 +462,13 @@ relay, not a bug — but it is indistinguishable from one by looking at the
 failure.
 
 `run_all.sh` selects scripts by `$3 == "integration"`, so it runs **26 of the
-36**. The other ten (`nip03`, `nip04`, `nip15`, `nip16`, `nip20`, `nip28`,
-`nip33`, `nip72`, `nostr_web`, `time_capsules`) have no matrix row. The runner
-now **names every skipped script** and prints a `Skipped:` line, because a
-runner that hides its own selection is indistinguishable from one that is
-complete. The skip is currently correct — those NIPs are not advertised — but
-"correct" and "visible" are different properties.
+36** NIP scripts. The other ten have no matrix row: eight numbered scripts
+(`nip03`, `nip04`, `nip15`, `nip16`, `nip20`, `nip28`, `nip33`, `nip72`) plus
+the two project extensions (`nostr_web`, `time_capsules`). The runner now
+**names every skipped script** and prints a `Skipped:` line, because a runner
+that hides its own selection is indistinguishable from one that is complete.
+The skip is currently correct — those NIPs are not advertised — but "correct"
+and "visible" are different properties.
 
 Safety: the scripts publish to production and every kind-5 deletion targets an
 event the same script created moments earlier, so no third-party data is at
@@ -528,20 +530,21 @@ the strength of a grep.
 | Wallet Connect and encrypted payloads | `relay/internal/relay/nips/nip47.go`, `nip44.go` | Targeted scripts + validators |
 | Media event metadata | `relay/internal/relay/nips/nip92.go`, `nip94.go`; `blossom/` | Partial; add negative cases |
 | Blossom storage and auth | `blossom/src/`, `deploy/blossom.service` | Service tests + smoke tests |
-| Dashboard telemetry and event cache | `relay/internal/web/handler.go`, `relay/web/` | Handler tests, JS check, preview |
+| Dashboard telemetry and event cache | `relay/internal/web/handler.go`, `relay/web/` | Handler tests, JS check, E2E suite |
 | Project extensions | `relay/internal/relay/nips/`, `test_nip_time_capsules.sh`, `test_nip_nostr_web.sh` | Specialized; may need external deps |
 
 ## Dashboard behavior
 
 The public home page is a compact, pilot-style operations console rather than a
-marketing landing page. Light theme by default with a persistent dark-mode
-switch, designed to fit a single desktop viewport; long protocol registries are
-searchable and internally scrollable.
+marketing landing page. Dark theme by default with a persistent light-mode
+switch (`localStorage` key `nostr-theme-v2`), designed to fit a single desktop
+viewport; long protocol registries are searchable and internally scrollable.
 
 - `relay/web/templates/index.html` — cockpit layout, supported-NIP registry, observed event-kind panel, quick-connect area, limits, service links.
 - `relay/web/static/style.css` — responsive light/dark visual system, compact panel layout.
 - `relay/web/static/script.js` — hydrates `/api/stats`, refreshes cached `/api/events` telemetry, renders event-kind summaries, filters NIPs and observed kinds, maintains theme preference, drives copy/toast interactions.
 - `relay/internal/web/handler.go` — dashboard data models, concurrency-safe event cache, `/api/stats`, `/api/events`, top-kind summaries, template helpers.
+- `relay/web/static/test/` — the E2E suite: `dom.mjs` (minimal DOM), `harness.mjs` (loads the real `script.js`), one suite per interaction area, and `run_dashboard_e2e.sh`.
 
 **Do not fabricate live dashboard metrics in production code.** Preview
 renderers may use clearly labelled representative values, but the live
@@ -663,7 +666,8 @@ through to the operation it is meant to bound:
    `x/crypto/openpgp` is unmaintained and unsafe by design. The relay has **no
    direct `x/crypto` import**; it is pulled in only as an indirect dependency of
    `go-playground/validator/v10` for `sha3`. Upgrading v0.52.0 → v0.56.0 cleared
-   the other three advisories. `govulncheck` reports the relay's own code as
+   the other three advisories; the current pin is v0.58.0.
+   `govulncheck` reports the relay's own code as
    unaffected. Not actionable; recorded so it is not re-investigated. Re-check
    only if `x/crypto` ships a maintained replacement or the validator dependency
    is dropped.
@@ -702,12 +706,17 @@ through to the operation it is meant to bound:
    canonical-only deploy, an executed rollback test, and an announced
    deprecation window. The fallbacks are a deliberate compatibility feature, not
    unfinished cleanup.
+8. **Two unreferenced dashboard HTML files.** `relay/web/static/preview.html`
+   and `relay/web/static/test-dashboard.html` are tracked but referenced
+   nowhere — not by the Go handlers, the E2E suite, or any script. They predate
+   the current console and drift silently. Either wire them into something or
+   delete them; an unreferenced fixture is indistinguishable from a stale one.
 
 ### Legacy reference policy
 
-`github.com/Shugur-Network/relay` (120 import references) and the branding
-guard in `relay/cmd/root_test.go` are **retained by policy**. Four references
-were replaced in the 2026-09-03 audit: two workflow repo guards
+`github.com/Shugur-Network/relay` (126 import references across 57 files) and
+the branding guard in `relay/cmd/root_test.go` are **retained by policy**. Four
+references were replaced in the 2026-09-03 audit: two workflow repo guards
 (`Shugur-Network/relay` → `psam21/ns`), one stale-bot message, and one comment
 in `internal/application/node.go`. Reference classes and their treatment:
 
@@ -756,8 +765,8 @@ gh api repos/psam21/ns/dependabot/alerts --jq '[.[]|select(.state=="open")]|leng
 
 ## CI
 
-`.github/workflows/ci.yml` has five jobs: `fmt` (gofmt gate), `relay`,
-`blossom`, `dashboard` (JS syntax), `nip-coverage`.
+`.github/workflows/ci.yml` has five jobs: `fmt` (gofmt gate), `relay`, `blossom`,
+`dashboard` (JS syntax **and** the E2E suite), `nip-coverage`.
 
 The Blossom job order matters and was the fix for a permanently-red pipeline:
 Checkout → pnpm setup (9.12.0) → Node 22 → install → **`npx tsc`** → unit
@@ -765,12 +774,15 @@ suites → `pnpm build`. Running `tsc` before the tests and build is what made
 CI green for the first time in repo history.
 
 All actions are SHA-pinned and declare `using: node24`: `actions/checkout`
-v5.0.0, `actions/setup-go` v7.0.0, `actions/setup-node` v7.0.0,
-`actions/upload-artifact` v7.0.1, `pnpm/action-setup` v6.1.0. Earlier pins
+v5.0.0, `actions/setup-go` v7.1.0, `actions/setup-node` v7.1.0,
+`actions/upload-artifact` v7.0.2, `pnpm/action-setup` v6.1.1. Earlier pins
 (`setup-go` v5.5.0, `setup-node` v4.4.0, `upload-artifact` v4.6.2,
 `pnpm/action-setup` v4.0.0) declared `node20` and were being force-run on
 Node 24. **Verify a pin's `action.yml` says `node24` before writing it down** —
 a tag name is not evidence of what an action does.
+
+Dependabot proposes version bumps as PRs; merging one changes a pin above, so
+re-check the `using:` line rather than trusting this list.
 
 ## Key source files
 
@@ -796,7 +808,8 @@ a tag name is not evidence of what an action does.
 | `relay/web/templates/index.html` | Public operations console markup |
 | `relay/web/static/style.css` | Dashboard styles and theme system |
 | `relay/web/static/script.js` | Dashboard hydration, filtering, refresh, interactions |
-| `relay/tests/nips/` | 77-row coverage matrix, 36 scripts, suite runners |
+| `relay/web/static/test/` | Dashboard E2E suite (issue #131): minimal DOM, harness, per-area suites |
+| `relay/tests/nips/` | 77-row coverage matrix, 36 NIP scripts, suite runners |
 | `deploy/ns-deploy-full.sh` | Transactional deploy with health gate and rollback |
 | `deploy/relay-memory-watch.sh` | Health watcher (exit 0/1/2) |
 | `deploy/relay-alert.sh` | Edge-triggered webhook notifier |
@@ -811,6 +824,7 @@ a tag name is not evidence of what an action does.
 - **Measure, don't assume.** A covering index "should" have fixed the slow refresh; measured, it was 2× *worse* (heap fetches). A `last_autovacuum` 47 days stale looked like bloat; measured, dead tuples were under threshold.
 - **A limit that validates is not a limit that works.** Grep for the *shape*, not the instance: a `WithTimeout` assigned to `_`, a per-connection ctx swapped for a server-wide one, a config field validated but never read.
 - **Negative controls are not optional.** Three times in the 2026-10-02 work a test passed against broken code: a race test whose stop-channel fired before the goroutines overlapped, a goroutine-count assertion that matched nothing, and a format gate verified in both directions before being trusted. If you have not seen the test fail, you have not tested it.
+- **Mutation-check a new test suite before trusting it.** The dashboard E2E suite (issue #131) was verified by breaking each area in turn — theme persistence, the NIP/kind filter, the copy toast, the stats render, the WebSocket scheme — and confirming the suite failed every time (2, 5, 1, 3 and 1 failures). A suite that stays green against deliberately broken code is decoration; 40 passing tests prove nothing until you have seen them fail.
 - **A change that makes X observable must assert X is emitted**, not just that logging was enabled. `e07eded` raised a log line to Info so close reasons would be visible and dropped the `zap.String("reason", ...)` argument in the same edit. The field carrying the information is a separate argument.
 - **Check where logs go before concluding there are none.**
 - **Distrust a hand-rolled protocol probe that a real client contradicts.** A raw-socket WebSocket probe reported broken pipes; `nak` did the same REQ fine. The probe was not reading its socket. Separately, a probe using `REQ` where NIP-45 expects `COUNT` got an `EOSE` back in 100 ms and would have reported "already fast" — check the response type, not just the latency.
