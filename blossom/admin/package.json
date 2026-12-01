@@ -9,25 +9,25 @@
     "format": "prettier --write ./src"
   },
   "dependencies": {
-    "@mui/icons-material": "^9.3.1",
-    "@mui/material": "^9.3.1",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
     "dayjs": "^1.11.23",
     "mime-types": "^3.0.2",
-    "nanoid": "^6.0.1",
-    "ra-data-simple-rest": "^5.15.0",
-    "react": "^19.2.8",
-    "react-admin": "^5.15.1",
-    "react-dom": "^19.2.8",
+    "nanoid": "^6.0.2",
+    "ra-data-simple-rest": "^5.15.7",
+    "react": "^19.3.1",
+    "react-admin": "^5.15.7",
+    "react-dom": "^19.3.1",
     "react-query": "^3.39.3"
   },
   "devDependencies": {
     "@types/mime-types": "^3.0.1",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.4",
-    "@vitejs/plugin-react": "^6.1.0",
-    "prettier": "^3.9.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "prettier": "^3.10.1",
     "typescript": "^7.0.2",
-    "vite": "^8.2.2"
+    "vite": "^8.4.0"
   },
   "pnpm": {
     "overrides": {
