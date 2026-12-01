@@ -66,9 +66,13 @@ func (c *WsConnection) handleRequest(ctx context.Context, arr []interface{}) {
 		return
 	}
 
-	// Apply cap to limit if needed
-	if f.Limit <= 0 || f.Limit > 500 {
-		f.Limit = 500
+	// Apply cap to limit if needed.
+	//
+	// Deliberately does not honour LimitZero: this is the REQ path, and a
+	// `limit:0` filter has to reach storage as 0 so the query returns no stored
+	// events while the subscription stays live for real-time delivery.
+	if !f.LimitZero && (f.Limit <= 0 || f.Limit > constants.MaxLimit) {
+		f.Limit = constants.MaxLimit
 	}
 
 	// Validate filter with the validator

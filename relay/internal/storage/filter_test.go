@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	nostr "github.com/nbd-wtf/go-nostr"
+
+	"github.com/Shugur-Network/relay/internal/constants"
 )
 
 // TestBuildQueryNeverDropsAuthors is the regression test for a filter that
@@ -322,5 +324,89 @@ func TestCompiledFilterSQLIsDeterministic(t *testing.T) {
 			t.Fatalf("SQL differs between identical calls (iteration %d):\n  %s\n  %s",
 				i, first, got)
 		}
+	}
+}
+
+// TestBuildQueryOrderingIsTotal is the regression test for a non-deterministic
+// page boundary.
+//
+// `created_at` has one-second resolution, so it is not a unique key: an
+// anchor-less `since` filter covers every event sharing that second, and
+// ordinary newest-first queries routinely return several events with the same
+// `created_at`. Ordering by `created_at` alone leaves the order of that tie
+// group to the planner, so two identical REQs could return different events and
+// the same event could appear on two pages or on none. `id` is the tie-break
+// that makes the order total.
+func TestBuildQueryOrderingIsTotal(t *testing.T) {
+	const a = "3698dce79f3b443cb8d62877630c7954bbcf6b920f5b78b3d3e2a90cf18f1fed"
+
+	tests := []struct {
+		name   string
+		filter nostr.Filter
+		want   string
+	}{
+		// since-only is the ascending case NIP-01 specifies.
+		{"since only", nostr.Filter{Since: tsPtr(1000), Limit: 10}, "ORDER BY created_at ASC, id ASC"},
+		{"until only", nostr.Filter{Until: tsPtr(1000), Limit: 10}, "ORDER BY created_at DESC, id DESC"},
+		{"no time bound", nostr.Filter{Kinds: []int{1}, Limit: 10}, "ORDER BY created_at DESC, id DESC"},
+		{"author only", nostr.Filter{Authors: []string{a}, Limit: 10}, "ORDER BY created_at DESC, id DESC"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			query, _, err := CompileFilter(tt.filter).BuildQuery()
+			if err != nil {
+				t.Fatalf("BuildQuery: %v", err)
+			}
+			if !strings.Contains(query, tt.want) {
+				t.Errorf("query is missing a total ordering %q:\n  %s", tt.want, query)
+			}
+		})
+	}
+}
+
+// TestBuildQueryLimitZeroMatchesNothing pins the NIP-01 distinction between an
+// omitted `limit` and an explicit `"limit":0`.
+//
+// Omitted means "use the relay default"; explicit 0 means "no stored events".
+// The two used to collapse into the same branch, so `limit:0` returned a full
+// default page of stored events instead of none.
+func TestBuildQueryLimitZeroMatchesNothing(t *testing.T) {
+	zero := nostr.Filter{Kinds: []int{1}, LimitZero: true}
+	query, args, err := CompileFilter(zero).BuildQuery()
+	if err != nil {
+		t.Fatalf("BuildQuery: %v", err)
+	}
+	if !strings.Contains(query, "LIMIT 0") {
+		t.Errorf("limit:0 must produce a query that returns no rows, got:\n  %s", query)
+	}
+	if len(args) != 0 {
+		t.Errorf("limit:0 query bound %d args, want 0: %v", len(args), args)
+	}
+
+	// The omitted case must still get the default page size, or every filter
+	// without a limit would return nothing.
+	omitted := nostr.Filter{Kinds: []int{1}}
+	query, _, err = CompileFilter(omitted).BuildQuery()
+	if err != nil {
+		t.Fatalf("BuildQuery: %v", err)
+	}
+	if strings.Contains(query, "LIMIT 0") {
+		t.Errorf("an omitted limit must not be treated as limit:0:\n  %s", query)
+	}
+	if cf := CompileFilter(omitted); cf.Limit != constants.MaxLimit {
+		t.Errorf("omitted limit resolved to %d, want the advertised cap %d",
+			cf.Limit, constants.MaxLimit)
+	}
+}
+
+// TestCompiledFilterCapsLimitAtAdvertisedMax keeps the enforced cap and the
+// advertised NIP-11 `max_limit` from drifting apart. They disagreed before
+// (advertised 100, enforced 500), so a client sizing a single page from the
+// NIP-11 document was capped at a fifth of what it asked for.
+func TestCompiledFilterCapsLimitAtAdvertisedMax(t *testing.T) {
+	cf := CompileFilter(nostr.Filter{Kinds: []int{1}, Limit: constants.MaxLimit * 10})
+	if cf.Limit != constants.MaxLimit {
+		t.Errorf("oversized limit resolved to %d, want %d", cf.Limit, constants.MaxLimit)
 	}
 }

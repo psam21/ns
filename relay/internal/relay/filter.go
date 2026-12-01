@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Shugur-Network/relay/internal/constants"
 	nostr "github.com/nbd-wtf/go-nostr"
 )
 
@@ -56,9 +57,17 @@ func parseFilterFromRaw(raw interface{}) (nostr.Filter, error) {
 
 // normalizeFilter applies normalization rules to ensure filter consistency
 func normalizeFilter(f *nostr.Filter) {
-	// Cap result limit to reasonable values
-	if f.Limit <= 0 || f.Limit > 500 {
-		f.Limit = 500
+	// Cap result limit to reasonable values.
+	//
+	// An explicit `"limit":0` is NOT the same as an omitted `limit`: NIP-01
+	// defines the former as "return no stored events" and the latter as "use the
+	// relay default". go-nostr records the distinction in LimitZero, so the check
+	// has to test for it before the value is coerced, or `limit:0` silently
+	// becomes a full default page. That is the whole reason LimitZero exists.
+	if f.LimitZero {
+		f.Limit = 0
+	} else if f.Limit <= 0 || f.Limit > constants.MaxLimit {
+		f.Limit = constants.MaxLimit
 	}
 
 	// Normalize IDs and Authors to lowercase if needed

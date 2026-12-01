@@ -7,6 +7,8 @@ import (
 	"time"
 
 	nostr "github.com/nbd-wtf/go-nostr"
+
+	"github.com/Shugur-Network/relay/internal/constants"
 )
 
 // Why these queries use `IN (...)` and not `= ANY(ARRAY[...])`
@@ -98,22 +100,36 @@ type CompiledFilter struct {
 	Tags    map[string]map[string]bool
 	Limit   int
 	Search  string
+
+	// LimitZero records that the client sent an explicit `"limit":0`.
+	//
+	// It has to be carried separately from Limit because Limit is also the
+	// storage page size when the client omitted `limit` altogether, and those two
+	// cases mean opposite things: omitted means "the relay default", explicit 0
+	// means "no stored events". Collapsing them is why `limit:0` used to return a
+	// full default page.
+	LimitZero bool
 }
 
 // CompileFilter pre-compiles a nostr filter for efficient matching
 func CompileFilter(f nostr.Filter) *CompiledFilter {
 	cf := &CompiledFilter{
-		IDs:     make(map[string]bool),
-		Authors: make(map[string]bool),
-		Kinds:   make(map[int]bool),
-		Tags:    make(map[string]map[string]bool),
-		Limit:   f.Limit,
-		Search:  f.Search,
+		IDs:       make(map[string]bool),
+		Authors:   make(map[string]bool),
+		Kinds:     make(map[int]bool),
+		Tags:      make(map[string]map[string]bool),
+		Limit:     f.Limit,
+		Search:    f.Search,
+		LimitZero: f.LimitZero,
 	}
 
-	// Set default limit of 500 if no limit specified
-	if cf.Limit <= 0 {
-		cf.Limit = 500
+	// Set default limit of 500 if no limit specified. An explicit limit of 0
+	// keeps Limit at 0 so BuildQuery can emit a query that matches nothing.
+	if !cf.LimitZero && cf.Limit <= 0 {
+		cf.Limit = constants.MaxLimit
+	}
+	if cf.Limit > constants.MaxLimit {
+		cf.Limit = constants.MaxLimit
 	}
 
 	// Pre-compile IDs
@@ -194,6 +210,17 @@ func (cf *CompiledFilter) GetBestIndex() string {
 
 // BuildQuery constructs the SQL query using the most efficient index
 func (cf *CompiledFilter) BuildQuery() (string, []interface{}, error) {
+	// An explicit `"limit":0` asks for zero stored events. Returning a query that
+	// matches nothing keeps the contract honest at the storage boundary rather
+	// than relying on every caller to special-case it -- and it means COUNT and
+	// REQ agree on what the filter means.
+	//
+	// `LIMIT 0` is used rather than a false predicate so the planner does not
+	// have to reason about the rest of the filter at all.
+	if cf.LimitZero {
+		return `SELECT id, pubkey, kind, created_at, content, tags, sig FROM events LIMIT 0`, nil, nil
+	}
+
 	query := strings.Builder{}
 	args := make([]interface{}, 0, 10)
 	argIndex := 1
@@ -321,10 +348,14 @@ func (cf *CompiledFilter) BuildQuery() (string, []interface{}, error) {
 	// Add ordering and limit
 	// Use ASC order for since-only filters to get oldest events since the timestamp
 	// Use DESC order for all other cases to get newest events first
+	// `id` is the tie-break so a filter whose ordering key is not unique
+	// (created_at has one-second resolution, and an anchor-less `since` covers
+	// every event in that second) still has a total, repeatable order. Without it
+	// the same REQ can return different events on different calls.
 	if cf.Since != nil && cf.Until == nil {
-		query.WriteString(" ORDER BY created_at ASC LIMIT $")
+		query.WriteString(" ORDER BY created_at ASC, id ASC LIMIT $")
 	} else {
-		query.WriteString(" ORDER BY created_at DESC LIMIT $")
+		query.WriteString(" ORDER BY created_at DESC, id DESC LIMIT $")
 	}
 	query.WriteString(fmt.Sprintf("%d", argIndex))
 	args = append(args, cf.Limit)

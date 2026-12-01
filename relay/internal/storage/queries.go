@@ -205,7 +205,7 @@ func (db *DB) GetReplaceableEvent(ctx context.Context, pubkey string, kind int) 
 		SELECT id, pubkey, kind, created_at, content, tags, sig
 		FROM events
 		WHERE pubkey = $1 AND kind = $2
-		ORDER BY created_at DESC
+		ORDER BY created_at DESC, id DESC
 		LIMIT 1`
 
 	row, err := db.ExecuteQuery(ctx, query, pubkey, kind)
@@ -231,7 +231,7 @@ func (db *DB) GetAddressableEvent(ctx context.Context, pubkey string, kind int, 
 		SELECT id, pubkey, kind, created_at, content, tags, sig
 		FROM events
 		WHERE pubkey = $1 AND kind = $2 AND tags @> $3
-		ORDER BY created_at DESC
+		ORDER BY created_at DESC, id DESC
 		LIMIT 1`
 
 	row, err := db.ExecuteQuery(ctx, query, pubkey, kind, fmt.Sprintf(`[["d", "%s"]]`, dVal))

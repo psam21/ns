@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Shugur-Network/relay/internal/config"
+	"github.com/Shugur-Network/relay/internal/constants"
 	"github.com/Shugur-Network/relay/internal/domain"
 	"github.com/Shugur-Network/relay/internal/logger"
 	"github.com/Shugur-Network/relay/internal/metrics"
@@ -693,9 +694,10 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 
 // ValidateFilter ensures a filter is within safe limits
 func (pv *PluginValidator) ValidateFilter(f nostr.Filter) error {
-	// Apply limit cap
-	if f.Limit <= 0 || f.Limit > 500 {
-		f.Limit = 500
+	// Apply limit cap. The filter passed in is a value copy, so this only
+	// affects the in-loop validation below; storage applies its own cap.
+	if !f.LimitZero && (f.Limit <= 0 || f.Limit > constants.MaxLimit) {
+		f.Limit = constants.MaxLimit
 	}
 
 	// Validate time range

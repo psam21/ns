@@ -133,7 +133,15 @@ const (
 	MaxMessageLength = 2048
 	MaxSubscriptions = 100
 	MaxFilters       = 100
-	MaxLimit         = 100
+	// MaxLimit is the largest `limit` a REQ filter may request, and also the
+	// value substituted when `limit` is omitted entirely. NIP-01 requires the
+	// relay to cap `limit` and to advertise the cap as NIP-11
+	// `max_limit`; these two uses are why the enforcement sites and the
+	// advertisement must both reference this constant instead of repeating a
+	// literal. They disagreed before (advertised 100, enforced 500), so a client
+	// that sized a single page from the NIP-11 document was capped at a fifth of
+	// what it asked for.
+	MaxLimit         = 500
 	MaxSubIDLength   = 100
 	MaxEventTags     = 100
 	MaxContentLength = 2048

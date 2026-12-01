@@ -201,6 +201,22 @@ else
     print_result "Filter with invalid limit" false "01"
 fi
 
+# Test 19b: An explicit "limit":0 returns no stored events, while a filter with
+# no limit at all still does.
+#
+# NIP-01 distinguishes an omitted `limit` ("use the relay default") from an
+# explicit `"limit":0` ("send no stored events"). The two used to collapse into
+# the same branch, so `limit:0` returned a full default page. Asserting the
+# omitted case in the same test is what keeps the fix from over-correcting into
+# "every REQ returns nothing".
+LIMIT_ZERO_EMPTY=$(nak req -k 1 -l 0 "$RELAY")
+LIMIT_OMITTED_NONEMPTY=$(nak req -k 1 "$RELAY")
+if [ -z "$LIMIT_ZERO_EMPTY" ] && [ ! -z "$LIMIT_OMITTED_NONEMPTY" ]; then
+    print_result "limit:0 returns no stored events; omitted limit does" true "01"
+else
+    print_result "limit:0 returns no stored events; omitted limit does" false "01"
+fi
+
 # Test 20: Filter with multiple authors
 MULTI_AUTHOR_FILTER=$(nak req -k 1 --author "$TEST_PUBKEY" --author "$SECOND_TEST_PUBKEY" -l 10 "$RELAY")
 if printf '%s\n' "$MULTI_AUTHOR_FILTER" | grep -Eq "\"pubkey\":\"($TEST_PUBKEY|$SECOND_TEST_PUBKEY)\""; then
