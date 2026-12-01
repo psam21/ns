@@ -12,6 +12,7 @@ overrides:
   brace-expansion: ^5.0.12
   fast-xml-parser: ^5.12.1
   zod: ^4.6.7
+  minimatch: ^11.0.1
 
 importers:
 
@@ -1004,6 +1005,9 @@ packages:
     resolution: {integrity: sha512-p4RypW4qX5zP48agvR+L+JZ0z5U0iy1LO9Od9ky2lUQZovGcqzms1XMobIihdaN/S5KgKOzroJ0a5DsXGWc7Hg==}
     deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
 
+  "@isaacs/nonrecursive-glob-match@1.0.1":
+    resolution: {integrity: sha512-rNKPuTXBacPpn5+CP+S3/UI6uq/0jHZjPpaBLaRE3blpgX+E+ZUIrGfViPvUjUnQG6W1+3OTFUiVRCjTffs2+Q==}
+
   brace-expansion@5.0.12:
     resolution: {integrity: sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==}
     engines: {node: 20 || >=22}
@@ -1458,8 +1462,8 @@ packages:
     resolution: {integrity: sha512-z0yWI+4FDrrweS8Zmt4Ej5HdJmky15+L2e6Wgn3+iK5fWzb6T3fhNFq2+MeTRb064c6Wr4N/wv0DzQTjNzHNGQ==}
     engines: {node: '>=10'}
 
-  minimatch@10.2.6:
-    resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
+  minimatch@11.0.1:
+    resolution: {integrity: sha512-t+Vn6DX4wPCxS23y03C0uhF7S1jpi1GfqPrnlEipCJaA2ykiNbMkVlDutZtmvLfRcUN6R8AYVlzTsQrT4RZoLQ==}
     engines: {node: 18 || 20 || >=22}
 
   minimist@1.2.8:
@@ -2671,6 +2675,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  "@isaacs/nonrecursive-glob-match@1.0.1": {}
+
   brace-expansion@5.0.12:
     dependencies:
       balanced-match: 4.0.4
@@ -3132,8 +3138,9 @@ snapshots:
 
   mimic-response@3.1.0: {}
 
-  minimatch@10.2.6:
+  minimatch@11.0.1:
     dependencies:
+      "@isaacs/nonrecursive-glob-match": 1.0.1
       brace-expansion: 5.0.12
 
   minimist@1.2.8: {}
@@ -3180,7 +3187,7 @@ snapshots:
       chokidar: 3.6.0
       debug: 4.4.3(supports-color@5.5.0)
       ignore-by-default: 1.0.1
-      minimatch: 10.2.6
+      minimatch: 11.0.1
       pstree.remy: 1.1.8
       semver: 7.8.5
       simple-update-notifier: 2.0.0
