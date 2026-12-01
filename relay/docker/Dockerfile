@@ -42,7 +42,7 @@ RUN CGO_ENABLED=0 \
 RUN ./relay version || echo "Binary built successfully"
 
 # Stage 2: Minimal production image
-FROM alpine:3.22 AS production
+FROM alpine:3.24 AS production
 
 # Install minimal runtime dependencies and create user
 RUN apk add --no-cache ca-certificates tzdata && \
