@@ -18,9 +18,9 @@ const (
 const (
 	DefaultRelayDescription = "Open public Nostr relay infrastructure for portable identity, signed events, and resilient communication."
 	DefaultRelayContact     = "epochshield@proton.me"
-	DefaultRelaySoftware    = "nostr.ltd"
+	DefaultRelaySoftware    = "relay.epochshield.com"
 	DefaultRelayVersion     = "2.0.0"
-	DefaultRelayIcon        = "https://nostr.ltd/favicon.ico"
+	DefaultRelayIcon        = "https://relay.epochshield.com/favicon.ico"
 )
 
 // DefaultSupportedNIPs lists the NIPs supported by the relay
@@ -199,10 +199,10 @@ func DefaultRelayMetadata(cfg *config.Config) nip11.RelayInformationDocument {
 		}
 	}
 
-	// Use relay name from config, fallback to nostr.ltd if empty
+	// Use relay name from config, fallback to relay.epochshield.com if empty
 	relayName := cfg.Relay.Name
 	if relayName == "" {
-		relayName = "nostr.ltd"
+		relayName = "relay.epochshield.com"
 	}
 
 	// Use relay description from config, fallback to default if empty

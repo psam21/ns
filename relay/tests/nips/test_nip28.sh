@@ -50,7 +50,7 @@ extract_event_id() {
     echo "$output" | grep -o '[a-f0-9]\{64\}' | head -1
 }
 
-echo -e "${BLUE}Starting nostr.ltd relay NIP-28 (Public Chat) Tests${NC}\n"
+echo -e "${BLUE}Starting relay.epochshield.com relay NIP-28 (Public Chat) Tests${NC}\n"
 echo -e "${YELLOW}Testing NIP-28: Public Chat Events (Kinds 40-44)${NC}\n"
 
 # Test 1: Create Channel (Kind 40)

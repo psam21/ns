@@ -21,7 +21,7 @@ import (
 //
 // GetEventCount and GetEventPubkeys emitted `pubkey = ANY($1)` with the author
 // list bound as a single array parameter. A bound parameter does NOT make this
-// indexable -- measured on nostr.ltd 2026-10-02 against the production table
+// indexable -- measured on relay.epochshield.com 2026-10-02 against the production table
 // (1.2M rows) using PREPARE, so the form is identical to what pgx sends:
 //
 //	pubkey = $1                        Index Only Scan  ...     1.3 ms

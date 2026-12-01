@@ -36,7 +36,7 @@ function makeCtx({ method = "PUT", headers = {}, auth, authType } = {}) {
     status: 200,
     body: undefined,
     req: {},
-    request: { protocol: "https", host: "blossom.nostr.ltd", originalUrl: "/upload" },
+    request: { protocol: "https", host: "blossom.epochshield.com", originalUrl: "/upload" },
   };
 }
 

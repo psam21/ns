@@ -1,4 +1,4 @@
-# Production Configuration for nostr.ltd Relay
+# Production Configuration for relay.epochshield.com Relay
 # Security-hardened settings for production deployment
 
 GENERAL:
@@ -17,7 +17,7 @@ METRICS:
   PORT: 8181                     # Port for Prometheus metrics
 
 RELAY:
-  NAME: "nostr.ltd"           # Relay name (max 30 chars, shown in NIP-11)
+  NAME: "relay.epochshield.com"           # Relay name (max 30 chars, shown in NIP-11)
   DESCRIPTION: "High-performance, reliable, scalable Nostr relay for decentralized communication" # Relay description (max 200 chars, shown in NIP-11)
   CONTACT: ""  # Relay contact email (shown in NIP-11)
   ICON: "" # Relay icon URL (shown in NIP-11)

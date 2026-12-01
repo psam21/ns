@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Read-only post-deployment verification for the relay dashboard telemetry.
-# Usage: HTTP_URL=https://www.nostr.ltd ./verify_event_telemetry.sh
+# Usage: HTTP_URL=https://relay.epochshield.com ./verify_event_telemetry.sh
 
 set -Eeuo pipefail
 

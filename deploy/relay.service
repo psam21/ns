@@ -1,5 +1,5 @@
 [Unit]
-Description=nostr.ltd Nostr Relay
+Description=relay.epochshield.com Nostr Relay
 After=network-online.target
 Wants=network-online.target
 

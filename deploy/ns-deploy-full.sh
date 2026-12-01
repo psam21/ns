@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Full deployment script for the nostr.ltd relay and Blossom media service
+# Full deployment script for the relay.epochshield.com relay and Blossom media service
 # Safely clones/pulls code, builds, and deploys both services to AWS EC2
 # Ensures systemd units and service artifacts are updated together
 
@@ -491,7 +491,7 @@ log_info "=== Step 8: Restarting relay and Blossom services on AWS ==="
 # variable assignment and the heredoc body would never execute.
 REMOTE_RUN_ID="$(date +%s)-$RANDOM-$$"
 ssh -i "$AWS_KEY" "$AWS_HOST" \
-    "sudo flock -n -E 75 /var/lock/nostr-ltd-deploy.lock bash -s -- '$REMOTE_STAGE' '$BLOSSOM_REMOTE_DIR' '$GIT_COMMIT_SHORT' '$RELAY_BACKUP_RETAIN' '$BLOSSOM_BACKUP_RETAIN' '$REMOTE_RUN_ID'; status=\$?; if [ \"\$status\" -eq 75 ]; then echo 'ERROR: another nostr.ltd deployment is already running'; fi; exit \"\$status\"" << 'REMOTE_EOF'
+    "sudo flock -n -E 75 /var/lock/nostr-ltd-deploy.lock bash -s -- '$REMOTE_STAGE' '$BLOSSOM_REMOTE_DIR' '$GIT_COMMIT_SHORT' '$RELAY_BACKUP_RETAIN' '$BLOSSOM_BACKUP_RETAIN' '$REMOTE_RUN_ID'; status=\$?; if [ \"\$status\" -eq 75 ]; then echo 'ERROR: another relay.epochshield.com deployment is already running'; fi; exit \"\$status\"" << 'REMOTE_EOF'
 set -Eeuo pipefail
 
 : "${1:?REMOTE_STAGE must be passed by caller}"
@@ -900,9 +900,9 @@ sudo rm -rf "$BLOSSOM_NEW"
 # Keep the preserved production config aligned with the canonical relay URL.
 # The live config is intentionally not replaced wholesale because it is
 # operator-managed, but this alias correction is safe and restart-required.
-if sudo grep -q 'wss://www.nostr.ltd' "$BLOSSOM_REMOTE_DIR/config.yml"; then
-    echo "Updating Blossom discovery relay to wss://nostr.ltd"
-    sudo sed -i 's#wss://www.nostr.ltd#wss://nostr.ltd#g' "$BLOSSOM_REMOTE_DIR/config.yml"
+if sudo grep -q 'wss://relay.epochshield.com' "$BLOSSOM_REMOTE_DIR/config.yml"; then
+    echo "Updating Blossom discovery relay to wss://relay.epochshield.com"
+    sudo sed -i 's#wss://relay.epochshield.com#wss://relay.epochshield.com#g' "$BLOSSOM_REMOTE_DIR/config.yml"
 fi
 sudo install -o root -g root -m 0644 "$REMOTE_STAGE/blossom.service" /etc/systemd/system/blossom.service
 sudo systemctl daemon-reload
@@ -1086,11 +1086,11 @@ if ! printf '%s' "$NIP11_RESPONSE" | jq -e '.supported_nips | length == 77' >/de
     log_error "Relay NIP-11 endpoint did not become ready after 60 seconds"
 else
     # Verify key fields in NIP-11 response
-    if echo "$NIP11_RESPONSE" | grep -q "nostr.ltd"; then
-        log_info "Relay NIP-11 response contains 'nostr.ltd' - branding verified"
+    if echo "$NIP11_RESPONSE" | grep -q "relay.epochshield.com"; then
+        log_info "Relay NIP-11 response contains 'relay.epochshield.com' - branding verified"
         NIP11_BRANDING_STATUS="VERIFIED"
     else
-        log_warn "Relay NIP-11 response does not contain 'nostr.ltd' - branding may need attention"
+        log_warn "Relay NIP-11 response does not contain 'relay.epochshield.com' - branding may need attention"
         NIP11_BRANDING_STATUS="WARNING"
     fi
 
@@ -1125,7 +1125,7 @@ if [[ ! "$BLOSSOM_HTTP" =~ ^2|^3 ]]; then
     log_error "Blossom service verification failed after 60 seconds with HTTP ${BLOSSOM_HTTP:-unknown}"
 fi
 
-# Functional upload probe: verify that blossom.nostr.ltd actually accepts
+# Functional upload probe: verify that blossom.epochshield.com actually accepts
 # an authenticated upload. This catches the class of failure where the
 # service is up (HTTP 200 on /) but uploads are rejected because of
 # misconfigured storage.rules, missing S3 credentials, or auth
@@ -1145,7 +1145,7 @@ if [[ "$BLOSSOM_UPLOAD_PROBE" != "y" ]]; then
     log_warn "Blossom upload probe disabled (BLOSSOM_UPLOAD_PROBE=$BLOSSOM_UPLOAD_PROBE); upload verification is MANUAL"
     BLOSSOM_UPLOAD_PROBE_STATUS="DISABLED"
 else
-    PROBE_RESULT=$(ssh -i "$AWS_KEY" "$AWS_HOST" "BLOSSOM_PUBLIC_URL='${BLOSSOM_PUBLIC_URL:-https://blossom.nostr.ltd}' bash -s" << 'PROBE_EOF' 2>&1 || true
+    PROBE_RESULT=$(ssh -i "$AWS_KEY" "$AWS_HOST" "BLOSSOM_PUBLIC_URL='${BLOSSOM_PUBLIC_URL:-https://blossom.epochshield.com}' bash -s" << 'PROBE_EOF' 2>&1 || true
 set -uo pipefail
 
 : "${BLOSSOM_PUBLIC_URL:?BLOSSOM_PUBLIC_URL must be set by caller}"
@@ -1429,7 +1429,7 @@ log_info "Repository: $NS_DIR"
 log_info "Relay binary: $RELAY_DIR/bin/relay-arm64"
 log_info "Blossom artifacts: $BLOSSOM_DIR/build, $BLOSSOM_DIR/public, $BLOSSOM_DIR/admin/dist"
 log_info "AWS Host: $AWS_HOST"
-log_info "Services: nostr.ltd Nostr Relay + Blossom Media Server"
+log_info "Services: relay.epochshield.com Nostr Relay + Blossom Media Server"
 log_info "NIP-11 branding: $NIP11_BRANDING_STATUS"
 log_info "Blossom HTTP: verified on localhost:3000"
 log_info "=========================================="

@@ -1,4 +1,4 @@
-# Development Configuration for nostr.ltd Relay
+# Development Configuration for relay.epochshield.com Relay
 # Developer-friendly settings with detailed logging and debugging
 
 GENERAL:
@@ -17,7 +17,7 @@ METRICS:
   PORT: 8182                     # Port for Prometheus metrics
 
 RELAY:
-  NAME: "nostr.ltd-dev"       # Relay name (max 30 chars, shown in NIP-11)
+  NAME: "relay.epochshield.com-dev"       # Relay name (max 30 chars, shown in NIP-11)
   DESCRIPTION: "High-performance, reliable, scalable Nostr relay for decentralized communication - Development" # Relay description (max 200 chars, shown in NIP-11)
   CONTACT: ""      # Relay contact email (shown in NIP-11)
   ICON: "" # Relay icon URL (shown in NIP-11)

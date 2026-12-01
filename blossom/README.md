@@ -1,7 +1,7 @@
 # Blossom media service
 
-The Blossom server for **nostr.ltd**, providing content-addressable media
-storage with Nostr authentication. Runs at `https://blossom.nostr.ltd`.
+The Blossom server for **relay.epochshield.com**, providing content-addressable media
+storage with Nostr authentication. Runs at `https://blossom.epochshield.com`.
 
 This is a vendored fork of
 [hzrd149/blossom-server](https://github.com/hzrd149/blossom-server) (upstream

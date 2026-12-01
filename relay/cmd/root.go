@@ -22,10 +22,10 @@ var (
 	cfg     *config.Config // Global reference to loaded configuration
 )
 
-// rootCmd defines the main command for nostr.ltd relay
+// rootCmd defines the main command for relay.epochshield.com relay
 var rootCmd = &cobra.Command{
 	Use:   "relay",
-	Short: "nostr.ltd is an open public Nostr relay server",
+	Short: "relay.epochshield.com is an open public Nostr relay server",
 	Long:  `Open public Nostr relay infrastructure for portable identity, signed events, and resilient communication.`,
 	Example: `
   relay start --db-host localhost --db-port 5432
@@ -81,9 +81,9 @@ func Execute(ctx context.Context) {
 
 func printWelcomeBanner() {
 	fmt.Println("+------------------------------+")
-	fmt.Println("|          NOSTR.LTD           |")
+	fmt.Println("|          RELAY.EPOCHSHIELD.COM           |")
 	fmt.Println("+------------------------------+")
-	fmt.Println("nostr.ltd relay - open public infrastructure for Nostr")
+	fmt.Println("relay.epochshield.com relay - open public infrastructure for Nostr")
 }
 
 // init is automatically called before main(), sets up flags and loads config
@@ -103,8 +103,8 @@ func init() {
 	// A simple version subcommand
 	rootCmd.AddCommand(&cobra.Command{
 		Use:   "version",
-		Short: "Print the version number of nostr.ltd relay",
-		Long:  "Print the version number of nostr.ltd relay along with build information",
+		Short: "Print the version number of relay.epochshield.com relay",
+		Long:  "Print the version number of relay.epochshield.com relay along with build information",
 		Run: func(cmd *cobra.Command, args []string) {
 			// Check if detailed flag is provided
 			if detailed, _ := cmd.Flags().GetBool("detailed"); detailed {
@@ -122,8 +122,8 @@ func init() {
 	// Add start subcommand
 	startCmd := &cobra.Command{
 		Use:   "start",
-		Short: "Start the nostr.ltd relay server",
-		Long:  "Start the nostr.ltd relay server with the specified configuration",
+		Short: "Start the relay.epochshield.com relay server",
+		Long:  "Start the relay.epochshield.com relay server with the specified configuration",
 		Run: func(cmd *cobra.Command, args []string) {
 			printWelcomeBanner()
 
@@ -194,7 +194,7 @@ func init() {
 				os.Exit(1)
 			}
 
-			logger.Info("nostr.ltd relay started successfully!")
+			logger.Info("relay.epochshield.com relay started successfully!")
 		},
 	}
 

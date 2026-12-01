@@ -1,4 +1,4 @@
-# Multi-stage production Dockerfile for nostr.ltd Relay
+# Multi-stage production Dockerfile for relay.epochshield.com Relay
 # Security-hardened with minimal attack surface
 
 # Stage 1: Build the binary

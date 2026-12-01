@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# nostr.ltd Relay - SECURE Distributed Cluster Installation Script
+# relay.epochshield.com Relay - SECURE Distributed Cluster Installation Script
 # Multi-node Relay + Caddy connecting to managed Aurora PostgreSQL
 # - Each node runs Relay + Caddy containers
 # - All nodes connect to a shared Aurora PostgreSQL endpoint
@@ -653,7 +653,7 @@ main() {
 if [[ $# -gt 0 ]]; then
   case $1 in
     --help|-h)
-      echo "nostr.ltd Relay Distributed Cluster Installer"
+      echo "relay.epochshield.com Relay Distributed Cluster Installer"
       echo
       echo "Usage: sudo $0 [options]"
       echo

@@ -33,7 +33,7 @@ print_result() {
     ((test_count++))
 }
 
-echo -e "${BLUE}Starting nostr.ltd relay NIP-11 Tests${NC}\n"
+echo -e "${BLUE}Starting relay.epochshield.com relay NIP-11 Tests${NC}\n"
 
 # Test NIP-11: Relay Information Document
 echo -e "\n${YELLOW}Testing NIP-11: Relay Information Document${NC}"
@@ -122,7 +122,7 @@ if [ ! -z "$RELAY_INFO" ]; then
     fi
 
     # Check a currently advertised matrix NIP instead of the legacy NIP-04
-    # expectation, which is intentionally absent from nostr.ltd’s 77-NIP set.
+    # expectation, which is intentionally absent from relay.epochshield.com’s 77-NIP set.
     if echo "$RELAY_INFO" | jq -e '.supported_nips[] | select(. == 42)' >/dev/null 2>&1; then
         print_result "Relay supports NIP-42" true "11"
     else

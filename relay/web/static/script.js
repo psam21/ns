@@ -1,4 +1,4 @@
-// nostr.ltd Dashboard JavaScript
+// relay.epochshield.com Dashboard JavaScript
 
 class RelayDashboard {
   constructor() {

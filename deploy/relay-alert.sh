@@ -48,7 +48,7 @@ CURL_OPTS=(--silent --show-error --fail
 
 STATE="${ALERT_STATE:-/var/lib/relay-watch/alert-state}"
 COOLDOWN="${ALERT_COOLDOWN:-300}"
-LABEL="${ALERT_LABEL:-nostr.ltd}"
+LABEL="${ALERT_LABEL:-relay.epochshield.com}"
 
 # --- input -----------------------------------------------------------------
 

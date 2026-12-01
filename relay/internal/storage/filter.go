@@ -12,7 +12,7 @@ import (
 // Why these queries use `IN (...)` and not `= ANY(ARRAY[...])`
 //
 // This is not a style preference -- it is a 36,000x difference on the
-// production data set. Measured on nostr.ltd 2026-10-02 against the events
+// production data set. Measured on relay.epochshield.com 2026-10-02 against the events
 // table (1,198,763 rows, btree index `events_pubkey_created_at` on
 // (pubkey, created_at)):
 //

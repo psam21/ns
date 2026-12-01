@@ -1,5 +1,5 @@
 [Unit]
-Description=Recover the nostr.ltd relay when it is wedged
+Description=Recover the relay.epochshield.com relay when it is wedged
 Documentation=file:///usr/local/bin/relay-memory-watch.sh
 
 [Service]

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # relay-memory-watch.sh — detect the conditions that preceded the 2026-10-02
-# nostr.ltd outage, before they become an outage.
+# relay.epochshield.com outage, before they become an outage.
 #
 # WHY THIS EXISTS
 #

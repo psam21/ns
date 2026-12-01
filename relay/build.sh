@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build script for the nostr.ltd Relay
+# Build script for the relay.epochshield.com Relay
 # - Builds current platform by default (keeps exact original behavior)
 # - Adds: arm64 targets, static builds, build tags, checksums, archives, nicer UX
 #

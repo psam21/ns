@@ -1,5 +1,5 @@
 [Unit]
-Description=nostr.ltd relay health watcher
+Description=relay.epochshield.com relay health watcher
 Documentation=file:///usr/local/bin/relay-memory-watch.sh
 
 [Service]

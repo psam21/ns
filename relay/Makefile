@@ -1,4 +1,4 @@
-# Comprehensive Makefile for nostr.ltd Relay
+# Comprehensive Makefile for relay.epochshield.com Relay
 # Production-ready build, test, and deployment automation
 
 # Project information
@@ -336,7 +336,7 @@ ci: clean deps fmt lint security test build
 # Help target
 .PHONY: help
 help:
-	@echo "nostr.ltd Relay - Available Make targets:"
+	@echo "relay.epochshield.com Relay - Available Make targets:"
 	@echo ""
 	@echo "Building:"
 	@echo "  build           - Build production binary"

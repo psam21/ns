@@ -1,5 +1,5 @@
 [Unit]
-Description=Run the nostr.ltd relay health watcher every 5 minutes
+Description=Run the relay.epochshield.com relay health watcher every 5 minutes
 Documentation=file:///usr/local/bin/relay-memory-watch.sh
 
 [Timer]

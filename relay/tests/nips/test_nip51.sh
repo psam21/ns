@@ -68,7 +68,7 @@ if ! command -v nak &> /dev/null; then
     exit 1
 fi
 
-echo -e "${BLUE}Starting nostr.ltd relay NIP-51 (Lists) Tests${NC}\n"
+echo -e "${BLUE}Starting relay.epochshield.com relay NIP-51 (Lists) Tests${NC}\n"
 echo -e "${YELLOW}Testing NIP-51: Lists (Standard Lists and Sets)${NC}\n"
 
 # Generate test pubkeys

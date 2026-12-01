@@ -1,7 +1,7 @@
-# Blossom Server Configuration for nostr.ltd
+# Blossom Server Configuration for relay.epochshield.com
 # Credentials are injected via environment variables from /opt/blossom/.env
 
-publicDomain: "https://blossom.nostr.ltd"
+publicDomain: "https://blossom.epochshield.com"
 
 databasePath: /opt/blossom/data/sqlite.db
 
@@ -14,7 +14,7 @@ discovery:
   nostr:
     enabled: true
     relays:
-      - wss://nostr.ltd
+      - wss://relay.epochshield.com
   upstream:
     enabled: false
     domains: []

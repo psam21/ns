@@ -27,8 +27,8 @@ type bridge struct {
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:18080", "local listen address")
-	upstreamURL := flag.String("upstream", "wss://www.nostr.ltd", "upstream relay websocket URL")
-	relayURL := flag.String("relay-url", "wss://nostr.ltd", "relay URL placed in NIP-42 AUTH events")
+	upstreamURL := flag.String("upstream", "wss://relay.epochshield.com", "upstream relay websocket URL")
+	relayURL := flag.String("relay-url", "wss://relay.epochshield.com", "relay URL placed in NIP-42 AUTH events")
 	flag.Parse()
 
 	secretKey := nostr.GeneratePrivateKey()

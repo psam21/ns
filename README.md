@@ -1,6 +1,6 @@
-# nostr.ltd
+# relay.epochshield.com
 
-**nostr.ltd** is an open public Nostr relay and companion Blossom media service. Connect a compatible Nostr client to `wss://nostr.ltd` to publish and read signed events, or use the media service for Nostr-authenticated content-addressable storage.
+**relay.epochshield.com** is an open public Nostr relay and companion Blossom media service. Connect a compatible Nostr client to `wss://relay.epochshield.com` to publish and read signed events, or use the media service for Nostr-authenticated content-addressable storage.
 
 The repository began from existing open-source relay and Blossom codebases and has since evolved into an independently maintained deployment with its own validation, storage, dashboard, operational tooling, and protocol extensions. Compatibility identifiers retained in the source tree are intentional; they do not describe the public service branding.
 
@@ -14,13 +14,13 @@ Learn more from the [NIP-01 protocol specification](https://nips.nostr.com/1) an
 
 | Service | URL |
 |---|---|
-| **Relay WebSocket** | `wss://nostr.ltd` |
-| **Relay operations console** | [https://nostr.ltd](https://nostr.ltd) |
-| **Event activity** | [https://nostr.ltd/events](https://nostr.ltd/events) |
-| **Blossom media server** | [https://blossom.nostr.ltd](https://blossom.nostr.ltd) |
-| **NIP-11 relay information** | `curl -H "Accept: application/nostr+json" https://nostr.ltd` |
+| **Relay WebSocket** | `wss://relay.epochshield.com` |
+| **Relay operations console** | [https://relay.epochshield.com](https://relay.epochshield.com) |
+| **Event activity** | [https://relay.epochshield.com/events](https://relay.epochshield.com/events) |
+| **Blossom media server** | [https://blossom.epochshield.com](https://blossom.epochshield.com) |
+| **NIP-11 relay information** | `curl -H "Accept: application/nostr+json" https://relay.epochshield.com` |
 
-## Why use nostr.ltd?
+## Why use relay.epochshield.com?
 
 The service is designed as transparent public infrastructure for Nostr. It provides PostgreSQL-backed event storage, a live operator-oriented dashboard, cached event telemetry, a broad advertised protocol surface, and a companion media server. Relay access does not require an account: add the WebSocket endpoint to a compatible client and keep other relay connections as you prefer.
 
@@ -29,7 +29,7 @@ The service is designed as transparent public infrastructure for Nostr. It provi
 ```text
 Nostr clients (desktop, web, and mobile)
              │
-             ├── wss://nostr.ltd ────────┐
+             ├── wss://relay.epochshield.com ────────┐
              ├── https:// media ─────┐   │
              ▼                       ▼   ▼
        ┌─────────────────────────────────────┐
@@ -187,9 +187,9 @@ The production service uses `/opt/relay/relay-arm64`, `/opt/relay/config.yaml`, 
 ```bash
 sudo systemctl restart relay
 sudo systemctl status relay --no-pager
-curl -H "Accept: application/nostr+json" https://nostr.ltd
-curl https://nostr.ltd/api/stats
-curl https://nostr.ltd/api/events
+curl -H "Accept: application/nostr+json" https://relay.epochshield.com
+curl https://relay.epochshield.com/api/stats
+curl https://relay.epochshield.com/api/events
 ```
 
 Build the Blossom service with:

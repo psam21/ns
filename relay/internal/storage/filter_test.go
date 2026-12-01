@@ -227,7 +227,7 @@ func TestCreatedAtBranchStillHonoursKinds(t *testing.T) {
 // expression, which PostgreSQL cannot drive a btree index from, so the planner
 // falls back to scanning the entire events table.
 //
-// Measured on nostr.ltd 2026-10-02 (1,198,763 rows, index
+// Measured on relay.epochshield.com 2026-10-02 (1,198,763 rows, index
 // `events_pubkey_created_at` on (pubkey, created_at)):
 //
 //	pubkey IN ($1)                    Index Scan   ...     2.6 ms

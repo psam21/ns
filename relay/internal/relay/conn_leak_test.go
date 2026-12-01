@@ -27,7 +27,7 @@ import (
 // abandoned goroutine also pins its WsConnection, keeping the websocket, its
 // read/write buffers and its subscription map resident after Close().
 //
-// Measured on nostr.ltd 2026-10-02: 55 of 148 live goroutines were
+// Measured on relay.epochshield.com 2026-10-02: 55 of 148 live goroutines were
 // startNegSweeper.func1, parked on a 30s ticker, with RSS climbing from 64MB
 // to 124MB over ~3.6 hours in a single process. Before the buffer fix that
 // same growth drove the host into swap and wedged the relay.

@@ -32,7 +32,7 @@ print_result() {
     ((test_count++))
 }
 
-echo -e "${BLUE}Starting nostr.ltd relay NIP-02 Tests${NC}\n"
+echo -e "${BLUE}Starting relay.epochshield.com relay NIP-02 Tests${NC}\n"
 
 # Test NIP-02: Contact List
 echo -e "\n${YELLOW}Testing NIP-02: Contact List${NC}"

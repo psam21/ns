@@ -8,7 +8,7 @@ import (
 // TestDashboardRefreshIntervalsAreCoherent pins the relationship between the
 // event_kind_stats refresh period, the query timeout, and the interval.
 //
-// Measured on the production host (nostr.ltd, 2026-10-02) against a 1,198,749
+// Measured on the production host (relay.epochshield.com, 2026-10-02) against a 1,198,749
 // row events table with shared_buffers=128MB on a 1.8GB t4g.small:
 //
 //	REFRESH MATERIALIZED VIEW CONCURRENTLY event_kind_stats  ->  40.9 s

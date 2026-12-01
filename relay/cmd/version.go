@@ -12,7 +12,7 @@ func GetFullVersionInfo() string {
 	return fmt.Sprintf("Version: %s\nCommit: %s\nBuilt: %s", version, commit, date)
 }
 
-// GetVersionWithPrefix returns the nostr.ltd relay version prefix
+// GetVersionWithPrefix returns the relay.epochshield.com relay version prefix
 func GetVersionWithPrefix() string {
-	return fmt.Sprintf("nostr.ltd relay version: %s", version)
+	return fmt.Sprintf("relay.epochshield.com relay version: %s", version)
 }

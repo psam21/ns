@@ -119,7 +119,7 @@ func (s *Server) ListenAndServe(ctx context.Context, addr string) error {
 	// 403, which silently excludes every web Nostr client: marmots-web-chat,
 	// WhiteNoise Web, and any hosted app that just wants a relay.
 	//
-	// Measured consequence before this change (nostr.ltd, 2026-09-26): 121
+	// Measured consequence before this change (relay.epochshield.com, 2026-09-26): 121
 	// handshake rejections in a single interop run, while the relay was
 	// healthy (ws=101, 313MB against a 768M MemoryHigh). MWC — a browser app
 	// on localhost:5200 — could not connect at all, and its failures surfaced

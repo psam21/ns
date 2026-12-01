@@ -1,4 +1,4 @@
-# Default Configuration for nostr.ltd Relay
+# Default Configuration for relay.epochshield.com Relay
 # Comprehensive default configuration with all available options
 
 GENERAL:
@@ -17,7 +17,7 @@ METRICS:
   PORT: 2112                     # Port for Prometheus metrics
 
 RELAY:
-  NAME: "nostr.ltd"           # Relay name (max 30 chars, shown in NIP-11)
+  NAME: "relay.epochshield.com"           # Relay name (max 30 chars, shown in NIP-11)
   DESCRIPTION: "High-performance, reliable, scalable Nostr relay for decentralized communication." # Relay description (max 200 chars, shown in NIP-11)
   CONTACT: ""  # Relay contact email (shown in NIP-11)
   PUBLIC_KEY: ""                 # Relay public key (64-char hex string, leave empty to auto-generate)

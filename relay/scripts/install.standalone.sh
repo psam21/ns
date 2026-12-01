@@ -1,5 +1,5 @@
 #!/bin/bash
-# nostr.ltd Relay - Standalone Installation Script
+# relay.epochshield.com Relay - Standalone Installation Script
 # Complete one-command installer: Docker (if needed) + PostgreSQL + Relay + Caddy
 # DB and schema are auto-managed by the relay on first start.
 
@@ -219,7 +219,7 @@ check_required_ports() {
 show_banner() {
   cat <<'BANNER'
 
-nostr.ltd Relay - Standalone Installation
+relay.epochshield.com Relay - Standalone Installation
 ==========================================
 This will set up:
  • Docker (if missing)
@@ -468,7 +468,7 @@ create_config_file() {
   local config_file="./config.yaml"
   log_info "Creating relay config: $config_file"
   cat > "$config_file" <<'EOF'
-# nostr.ltd Relay Configuration (standalone)
+# relay.epochshield.com Relay Configuration (standalone)
 
 GENERAL: {}
 
@@ -485,7 +485,7 @@ METRICS:
   PORT: 8181
 
 RELAY:
-  NAME: "nostr.ltd"
+  NAME: "relay.epochshield.com"
   DESCRIPTION: "High-performance, reliable, scalable Nostr relay for decentralized communication."
   CONTACT: ""
   ICON: ""
@@ -539,14 +539,14 @@ update_config_with_server_url() {
   fi
   log_info "Setting PUBLIC_URL=$public_url and NAME=$server_url"
   sed -i "s|PUBLIC_URL: \"\"|PUBLIC_URL: \"$public_url\"|g" "$config_file"
-  sed -i "s|NAME: \"nostr.ltd\"|NAME: \"$server_url\"|g" "$config_file"
+  sed -i "s|NAME: \"relay.epochshield.com\"|NAME: \"$server_url\"|g" "$config_file"
 }
 
 create_complete_compose_file() {
   local compose_file="docker-compose.standalone.yml"
   log_info "Writing compose file: $compose_file"
   cat > "$compose_file" <<'EOF'
-# nostr.ltd Relay - Complete Standalone (PostgreSQL + Relay + Caddy)
+# relay.epochshield.com Relay - Complete Standalone (PostgreSQL + Relay + Caddy)
 
 services:
   postgres:

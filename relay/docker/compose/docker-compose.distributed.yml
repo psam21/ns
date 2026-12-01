@@ -1,4 +1,4 @@
-# nostr.ltd Distributed Relay - Multi-Node Docker Compose
+# relay.epochshield.com Distributed Relay - Multi-Node Docker Compose
 # This is a reference template for a distributed relay setup
 # Each node runs a relay instance connecting to a shared Aurora PostgreSQL cluster
 # Generated files are created automatically by install.distributed.sh

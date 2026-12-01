@@ -37,7 +37,7 @@ export HTTP_URL="http://localhost:8080"  # HTTP/NIP-11 endpoint
 export TEST_TIMEOUT=30                    # Optional per-test timeout
 export VERBOSE=1                          # Optional script-specific verbosity
 export NIP_AUTH_BRIDGE=true                 # Bridge upstream AUTH challenges for nak
-export NIP_AUTH_RELAY_URL=wss://nostr.ltd   # URL placed in NIP-42 AUTH events
+export NIP_AUTH_RELAY_URL=wss://relay.epochshield.com   # URL placed in NIP-42 AUTH events
 export NAK_BIN="/absolute/path/to/nak"       # Optional explicit nak executable
 ```
 
@@ -83,8 +83,8 @@ RELAY_URL=ws://localhost:8080 HTTP_URL=http://localhost:8080 \
 For an explicitly authorized remote relay that sends eager NIP-42 challenges:
 
 ```bash
-RELAY_URL=wss://www.nostr.ltd HTTP_URL=https://www.nostr.ltd \
-  NIP_AUTH_RELAY_URL=wss://nostr.ltd ./tests/nips/run_coverage.sh --live
+RELAY_URL=wss://relay.epochshield.com HTTP_URL=https://relay.epochshield.com \
+  NIP_AUTH_RELAY_URL=wss://relay.epochshield.com ./tests/nips/run_coverage.sh --live
 ```
 
 Static validation marks client-only and external-service NIPs as intentional `manual` coverage. Live validation additionally compares the relay’s NIP-11 registry with all 77 matrix identifiers and runs the mutating integration suite.

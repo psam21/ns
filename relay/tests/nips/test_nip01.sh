@@ -36,7 +36,7 @@ print_result() {
     ((test_count++))
 }
 
-echo -e "${BLUE}Starting nostr.ltd relay NIPs Tests${NC}\n"
+echo -e "${BLUE}Starting relay.epochshield.com relay NIPs Tests${NC}\n"
 
 # Test NIP-01: Basic Protocol Flow Semantics
 echo -e "\n${YELLOW}Testing NIP-01: Basic Protocol Flow Semantics${NC}"

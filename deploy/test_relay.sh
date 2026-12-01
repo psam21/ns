@@ -53,7 +53,7 @@ else
 fi
 
 printf '\nTEST 2: Publish Text Note (Kind 1)\n'
-if RESULT=$("$NAK" event --sec "$SK" -c "Hello from nostr.ltd smoke test $(date -u +%FT%TZ)" "$RELAY" </dev/null 2>&1); then
+if RESULT=$("$NAK" event --sec "$SK" -c "Hello from relay.epochshield.com smoke test $(date -u +%FT%TZ)" "$RELAY" </dev/null 2>&1); then
     printf '%s\n' "$RESULT" | head -3
     pass 'kind 1 accepted'
 else
@@ -72,7 +72,7 @@ else
 fi
 
 printf '\nTEST 4: Publish Metadata (Kind 0)\n'
-if RESULT=$("$NAK" event --sec "$SK" -k 0 -c '{"name":"testbot","about":"nostr.ltd relay smoke test"}' "$RELAY" </dev/null 2>&1); then
+if RESULT=$("$NAK" event --sec "$SK" -k 0 -c '{"name":"testbot","about":"relay.epochshield.com relay smoke test"}' "$RELAY" </dev/null 2>&1); then
     printf '%s\n' "$RESULT" | head -3
     pass 'kind 0 accepted'
 else

@@ -64,7 +64,7 @@ print_result() {
     ((test_count++))
 }
 
-echo -e "${BLUE}Starting nostr.ltd relay NIP-44 Tests (Encrypted)${NC}\n"
+echo -e "${BLUE}Starting relay.epochshield.com relay NIP-44 Tests (Encrypted)${NC}\n"
 
 # Check for dependencies
 check_dependencies

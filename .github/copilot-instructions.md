@@ -1,4 +1,4 @@
-# Copilot Instructions — nostr.ltd Relay and Blossom
+# Copilot Instructions — relay.epochshield.com Relay and Blossom
 
 **This is the single documentation file for this repository.** Everything that
 was previously spread across `docs/` — the operations runbook, NIP tracking,
@@ -14,7 +14,7 @@ This repository contains two independently maintained services deployed together
 - **Blossom media service** (`blossom/`) — a TypeScript/Node.js service for Nostr-authenticated, content-addressable media storage.
 - **Deployment configuration** (`deploy/`) — systemd units, Caddy reverse-proxy configuration, a production relay configuration template, and a relay smoke-test script.
 
-The public brand is **nostr.ltd**. The codebase originated from upstream open-source relay and Blossom projects but has diverged substantially. Preserve technical compatibility identifiers unless a deliberate migration is requested.
+The public brand is **relay.epochshield.com**. The codebase originated from upstream open-source relay and Blossom projects but has diverged substantially. Preserve technical compatibility identifiers unless a deliberate migration is requested.
 
 ## Repository and environment
 
@@ -48,10 +48,10 @@ operator's local configuration.
 
 | Service | URL | Path |
 |---|---|---|
-| Relay WebSocket | `wss://nostr.ltd` | 443 (Caddy) → 8080 |
-| Relay HTTP | `https://nostr.ltd` | 443 (Caddy) → 8080 |
-| Blossom API | `https://blossom.nostr.ltd` | 443 (Caddy) → 3000 |
-| Blossom Admin | `https://blossom.nostr.ltd/admin` | 443 (Caddy) → 3000 |
+| Relay WebSocket | `wss://relay.epochshield.com` | 443 (Caddy) → 8080 |
+| Relay HTTP | `https://relay.epochshield.com` | 443 (Caddy) → 8080 |
+| Blossom API | `https://blossom.epochshield.com` | 443 (Caddy) → 3000 |
+| Blossom Admin | `https://blossom.epochshield.com/admin` | 443 (Caddy) → 3000 |
 | Relay metrics | `http://localhost:2112/metrics` | SSH-only |
 
 ### Environment variables
@@ -169,9 +169,9 @@ A successful run ends with `DEPLOY_EXIT=0` and:
 proof:
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 15 https://nostr.ltd/
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 15 https://nostr.ltd/api/events
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 15 https://blossom.nostr.ltd/
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 15 https://relay.epochshield.com/
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 15 https://relay.epochshield.com/api/events
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 15 https://blossom.epochshield.com/
 ssh <host> cat /opt/relay/.last-commit    # must equal the commit you pushed
 ```
 
@@ -438,8 +438,8 @@ and sometimes delete them.
 
 ```bash
 cd relay
-RELAY_URL=wss://nostr.ltd HTTP_URL=https://nostr.ltd \
-  NIP_AUTH_RELAY_URL=wss://nostr.ltd ./tests/nips/run_all.sh
+RELAY_URL=wss://relay.epochshield.com HTTP_URL=https://relay.epochshield.com \
+  NIP_AUTH_RELAY_URL=wss://relay.epochshield.com ./tests/nips/run_all.sh
 ```
 
 **Use the public URL, not an SSH tunnel.** NIP-42 AUTH requires the `relay` tag
@@ -460,7 +460,7 @@ complete. The skip is currently correct — those NIPs are not advertised — bu
 Safety: the scripts publish to production and every kind-5 deletion targets an
 event the same script created moments earlier, so no third-party data is at
 risk. They add roughly 150–200 events per run. Take a baseline first with
-`curl -s --max-time 20 https://nostr.ltd/api/stats | jq '.stats.events_stored'`.
+`curl -s --max-time 20 https://relay.epochshield.com/api/stats | jq '.stats.events_stored'`.
 
 ### What the live suite found
 
@@ -702,8 +702,8 @@ in `internal/application/node.go`. Reference classes and their treatment:
 
 | Class | Treatment |
 |---|---|
-| Public branding | Replace with `nostr.ltd` or neutral relay wording |
-| Active defaults | Replace with `nostr.ltd`; validate NIP-11 output |
+| Public branding | Replace with `relay.epochshield.com` or neutral relay wording |
+| Active defaults | Replace with `relay.epochshield.com`; validate NIP-11 output |
 | Configuration keys | Add canonical `NOSTR_*`, retain documented `SHUGUR_*` aliases with defined precedence and a value-free deprecation warning |
 | Database identifiers | Preserve current production names; new names only for fresh installs or a planned migration |
 | Container/image references | Replace only when a verified `psam21/ns` image exists; otherwise make local-build explicit and pin digests |
@@ -722,9 +722,9 @@ configuration keys await #111; module path deferred to 2027-03-01.
 
 The four replaced references were: `docker-security-scan.yml` and
 `merge-queue.yml` repo guards (`Shugur-Network/relay` → `psam21/ns`), the
-`stale.yml` bot message (`Shugur Relay project` → `nostr.ltd Relay project`),
+`stale.yml` bot message (`Shugur Relay project` → `relay.epochshield.com Relay project`),
 and a comment in `relay/internal/application/node.go` (`run the Shugur node` →
-`run the nostr.ltd relay`). Verified clean at the time: Blossom source, Blossom
+`run the relay.epochshield.com relay`). Verified clean at the time: Blossom source, Blossom
 config and Docker files, the root README, and the deploy systemd units.
 
 ## Dependency security state

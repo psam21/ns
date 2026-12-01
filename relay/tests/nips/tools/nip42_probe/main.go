@@ -17,8 +17,8 @@ import (
 const probeTimeout = 45 * time.Second
 
 func main() {
-	relayURL := flag.String("relay", "wss://www.nostr.ltd", "relay WebSocket URL")
-	authRelayURL := flag.String("auth-relay", "wss://nostr.ltd", "relay URL included in the AUTH event")
+	relayURL := flag.String("relay", "wss://relay.epochshield.com", "relay WebSocket URL")
+	authRelayURL := flag.String("auth-relay", "wss://relay.epochshield.com", "relay URL included in the AUTH event")
 	queryID := flag.String("query-id", "", "optional event ID to retrieve after authentication")
 	publish := flag.Bool("publish", false, "read one signed event from stdin and publish it after authentication")
 	flag.Parse()

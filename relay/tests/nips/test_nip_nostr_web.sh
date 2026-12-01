@@ -46,7 +46,7 @@ print_result() {
 }
 
 echo -e "${BLUE}═══════════════════════════════════════════════════════════════${NC}"
-echo -e "${BLUE}   nostr.ltd relay - NIP-YY Tests (Nostr Web Pages)${NC}"
+echo -e "${BLUE}   relay.epochshield.com relay - NIP-YY Tests (Nostr Web Pages)${NC}"
 echo -e "${BLUE}═══════════════════════════════════════════════════════════════${NC}"
 echo -e "${YELLOW}Relay:${NC} $RELAY"
 echo -e "${BLUE}═══════════════════════════════════════════════════════════════${NC}\n"
