@@ -259,8 +259,16 @@ func (c *WsConnection) processSubscription(ctx context.Context, subID string, f 
 	// Per NIP-67, include "finish" hint since the relay has sent every stored
 	// event matching the subscription's filters (no internal cap is applied
 	// beyond what the filter requested).
+	//
+	// An unauthenticated client also gets the "auth" hint when the filter could
+	// match NIP-17 DM/gift-wrap events, because those are withheld from it: 101,087
+	// such events are stored on the production relay. Without the hint the client
+	// sees a short result and cannot tell "no more events" from "more events you
+	// may not read yet". A filter that explicitly names a gated kind never gets
+	// here -- it is rejected with CLOSED auth-required above -- so this only fires
+	// for filters that can match gated events without naming them.
 	if !c.isClosed.Load() {
-		c.sendEOSE(subID, "finish")
+		c.sendEOSE(subID, c.eoseHintsFor(f)...)
 	}
 }
 
@@ -493,4 +501,17 @@ func containsKind(kinds []int, kind int) bool {
 		}
 	}
 	return false
+}
+
+// eoseHints returns the NIP-67 hint array for a completed stored-event query on
+// f.
+//
+// Split out from processSubscription so the decision is testable without a live
+// database: processSubscription cannot reach its EOSE at all when the database
+// handle is nil, which is the case in every unit test.
+func (c *WsConnection) eoseHintsFor(f nostr.Filter) []string {
+	return nips.EOSEHintsForSubscription(
+		c.hasAuthentication(),
+		nips.FilterMayMatchAuthGatedEvents(f.Kinds),
+	)
 }

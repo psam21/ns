@@ -30,3 +30,15 @@ else
     printf 'FAIL: NIP-42 AUTH challenge or acknowledgement\n%s\n' "$output" >&2
     exit 1
 fi
+
+# NIP-67: the EOSE completeness hint.
+#
+# Kept in this script rather than a separate one because the assertion is
+# inseparable from AUTH: the "auth" hint must be present before authenticating
+# and absent after, on the same connection.
+if output=$(timeout --foreground "${TEST_TIMEOUT:-60}" "$PROBE_BINARY" -relay "$RELAY" -auth-relay "$AUTH_RELAY_URL" -check-eose-hints 2>&1); then
+    printf 'PASS: NIP-67 EOSE auth hint\n%s\n' "$output"
+else
+    printf 'FAIL: NIP-67 EOSE auth hint\n%s\n' "$output" >&2
+    exit 1
+fi
