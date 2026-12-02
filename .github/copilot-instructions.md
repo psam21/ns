@@ -798,15 +798,25 @@ exist -- `.github/workflows/` now holds only `ci.yml` -- so the two repo guards
 went with them.
 
 Re-verified clean 2026-12-02: Blossom source, Blossom config and Docker files
-(zero matches outside `node_modules`/`build`/`admin/dist`), the root `README.md`
-(zero), and the deploy systemd units and Caddyfile. The one `deploy/` match is
-`ns-deploy-full.sh`, and it is a comment explaining that the Go module path is
-not a branding string.
+(zero matches outside `node_modules`/`build`/`admin/dist`), and the root
+`README.md` (zero). The `deploy/` match is `ns-deploy-full.sh`, a comment
+explaining that the Go module path is not a branding string. The Caddyfiles
+carried `shu02.shugur.net` and two "Shugur Relay" strings; those were replaced
+in #175, so the Caddy config is now clean too.
 
-Two known non-import residue classes, both deliberate: `relay/.gitignore`
-carries three ignore patterns (`.shugur`, `test_shugur.sh`, `shugur-net/`) for
-legacy local scratch paths, and the `relay/LICENSE` notice must keep its
-original copyright line.
+Residue after the migration, each deliberate — **do not "clean" these**:
+
+| Residue | Where | Reason |
+|---|---|---|
+| MIT copyright line | `relay/LICENSE` | License requires the notice verbatim |
+| Historical commit links + 1.3.x entries | `relay/CHANGELOG.md` | Describes upstream releases; falsifying history is worse |
+| Ignore patterns `.shugur`, `test_shugur.sh`, `shugur-net/` | `relay/.gitignore` | Ignore legacy local scratch paths |
+| `POSTGRES_DB`/`pg_isready` = `shugur`, `DatabaseName` | Compose, installers, `relay_metadata.go` | Database identifier, preserved by policy |
+| `RelayIDDir = ".shugur"` | `identity/relay_id.go` | On-disk state path; renaming breaks existing installs |
+| `SHUGUR_*` negative tests | `config_env_test.go` | Assert the aliases stay **ignored** |
+| `SHUGUR_*` removal notes | `config.go`, `PORT_MAPPING.md`, `CONTRIBUTING.md`, `CHANGELOG.md` | Records that the aliases were removed |
+| Branding guard | `cmd/root_test.go` | Fails if `shugur` branding reappears |
+| Commented-out `shugur database` text | `application/node_builder.go` | In comments only |
 
 ## Dependency security state
 

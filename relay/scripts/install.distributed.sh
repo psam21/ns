@@ -55,7 +55,7 @@ CLUSTER_URLS=()
 SSH_USER="ubuntu"
 SSH_PASSWORD=""
 CLUSTER_DIR="./cluster-deploy"      # local staging for configs
-REMOTE_DIR="~/shugur-relay"         # remote base dir (expands on remote shell)
+REMOTE_DIR="~/relay"                # remote base dir (expands on remote shell)
 MIN_NODES=3
 MAX_NODES=10
 
