@@ -13,7 +13,7 @@ NIP-19	client-ecosystem	contract	registry-contract	Bech32 entity validation help
 NIP-21	relay-event	contract	registry-contract	Nostr URI references
 NIP-22	relay-event	integration	test_nip22.sh	Comment events and timestamp limits
 NIP-23	relay-event	integration	test_nip23.sh	Long-form content
-NIP-24	relay-event	contract	registry-contract	Metadata fields and tags
+NIP-24	relay-event	integration	test_nip24.sh	Hashtag lowercase rule in warn-first
 NIP-25	relay-event	integration	test_nip25.sh	Reaction events
 NIP-27	relay-event	contract	registry-contract	Text-note references
 NIP-29	relay-control	contract	registry-contract	Relay-based groups

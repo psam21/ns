@@ -303,6 +303,14 @@ func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
 			tags:  nostr.Tags{{"e", "3affff80f8cf432829040a1a294c25b628aa8e56c2ad9ab0701024425d0ec7e0", ""}},
 			check: nips.ValidateNIP18Event,
 		},
+		{
+			// 6,657 production events carry a camelCase `t` tag; clients
+			// publish both cases side by side, so this must stay accepted.
+			name:  "NIP-24 camelCase hashtag",
+			kind:  1,
+			tags:  nostr.Tags{{"t", "Javelin"}, {"t", "javelin"}},
+			check: nips.ValidateHashtags,
+		},
 	}
 
 	for _, tt := range tests {

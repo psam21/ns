@@ -583,6 +583,12 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 		if err := warnThen("NIP-73", nips.ValidateExternalContentTags(*event)); err != nil {
 			return err
 		}
+		// NIP-24: `t` hashtags MUST be lowercase. Checked here as well as in
+		// the default branch, because kind 1 has its own case and would
+		// otherwise never reach it.
+		if err := warnThen("NIP-24", nips.ValidateHashtags(*event)); err != nil {
+			return err
+		}
 		return warnIfEmojiInvalid(event)
 	case 30078:
 		return nips.ValidateApplicationSpecificData(event)
@@ -754,13 +760,17 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 		if nips.IsParameterizedReplaceableKind(event.Kind) {
 			return nips.ValidateParameterizedReplaceableEvent(event)
 		}
-		// Check for NIP-24 extra metadata
+		// Check for NIP-24 extra metadata.
+		//
+		// The `t` hashtag lowercase rule is checked unconditionally, because
+		// HasExtraMetadata deliberately ignores `t` tags -- a note whose only
+		// metadata is a hashtag would otherwise skip the one MUST NIP-24
+		// states. The rest of NIP-24 stays gated on HasExtraMetadata.
 		if nips.HasExtraMetadata(event) {
-			return nips.ValidateExtraMetadata(event)
+			return warnThen("NIP-24", nips.ValidateExtraMetadata(event))
 		}
+		return warnThen("NIP-24", nips.ValidateHashtags(*event))
 	}
-
-	return nil
 }
 
 // ValidateFilter ensures a filter is within safe limits
