@@ -708,9 +708,34 @@ through to the operation it is meant to bound:
    `nip28`, `nip33`, `nip72`, `nostr_web`, `time_capsules` test NIPs the relay
    does not advertise. They should be brought up to date with current behaviour
    or deleted. Until then they are correctly skipped and correctly reported.
-6. **Go module-path migration is deferred** to 2027-03-01 (issues #109/#118).
-   If approved then, the safe sequence is: inventory → vanity metadata → imports
-   → clean-clone test → compatibility note. Partial changes are prohibited.
+6. **Go module-path migration is scheduled** for 2027-03-01 (issues #109/#118),
+   tracked by milestone "Go module-path migration" and master issue #167:
+
+   | # | Scope | Blocked by |
+   |---|---|---|
+   | #168 | Decide target path, confirm inventory | — |
+   | #169 | Serve `go-import` metadata (vanity option only) | #168 |
+   | #170 | Atomic rewrite of `go.mod` + 63 files | #168, #169 |
+   | #171 | Clean-clone verification, empty module cache | #170 |
+   | #172 | Release note and doc updates | #171 |
+
+   Partial changes are prohibited: a mixed old/new import tree does not compile,
+   so the rewrite is one commit.
+
+   Two prerequisites verified 2026-12-02, so they need not be re-checked:
+
+   - **Nothing technically blocks the change.** `github.com/Shugur-Network/relay`
+     appears only as the `module` directive in `relay/go.mod`; no `require` or
+     `replace` references it, and it resolves on `proxy.golang.org` (HTTP 200).
+     Neither CI nor the deploy script depends on the path.
+   - **A vanity target is not usable yet.** `relay.epochshield.com` serves no
+     `<meta name="go-import">` tag, so a vanity path needs that tag plus a
+     `?go-get=1` handler before any import can point at it. Copy the shape from
+     a working example: `<meta name="go-import" content="HOST/PATH git REPO">`.
+
+   `shugur.com` is registered via Hostinger (created 2024-05-23, expires
+   2028-05-23). Whether the operator controls it is unconfirmed; if so, the
+   current path is stable and the deferral is low-risk.
 7. **`SHUGUR_*` fallback removal is complete** (#111). All four gate conditions
    were met and the aliases are gone; a legacy name is now ignored rather than
    honoured. Recorded here so it is not re-litigated.
