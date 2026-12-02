@@ -695,6 +695,10 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 	// NIP-39 external identities
 	case 10011:
 		return warnThen("NIP-39", nips.ValidateExternalIdentity(*event))
+	// NIP-18 Reposts. Warn-first: 78% of stored reposts omit the `e` tag's
+	// relay URL, so rejecting now would break repost-heavy clients.
+	case 6, 16:
+		return warnThen("NIP-18", nips.ValidateNIP18Event(*event))
 	// NIP-72 Moderated Communities validation
 	case 34550:
 		return nips.ValidateCommunityDefinition(event)

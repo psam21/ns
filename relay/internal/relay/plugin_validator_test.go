@@ -295,6 +295,14 @@ func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
 			tags:  nostr.Tags{{"i", "isbn:978-0-7653-8203-0"}, {"k", "isbn"}},
 			check: nips.ValidateExternalContentTags,
 		},
+		{
+			// The real-world shape: 96,446 stored repost `e` tags have an empty
+			// third element, so this must stay accepted during warn-first.
+			name:  "NIP-18 repost with empty relay url",
+			kind:  6,
+			tags:  nostr.Tags{{"e", "3affff80f8cf432829040a1a294c25b628aa8e56c2ad9ab0701024425d0ec7e0", ""}},
+			check: nips.ValidateNIP18Event,
+		},
 	}
 
 	for _, tt := range tests {
