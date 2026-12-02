@@ -19,9 +19,9 @@ const (
 
 var (
 	tldrHexPattern   = regexp.MustCompile(`(?i)^[0-9a-f]{64}$`)
-	tldrLinkPattern  = regexp.MustCompile(`(?i)\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::[0-9]{1,5})?(?:/[^\s]*)?`)
-	tldrURIPattern   = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*:[^\s<>()]+`)
-	tldrEmailPattern = regexp.MustCompile(`(?i)\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b`)
+	tldrLinkPattern  = regexp.MustCompile(`(?i)([\p{L}\p{N}]([\p{L}\p{N}\p{M}-]{0,61}[\p{L}\p{N}\p{M}])?\.)+[\p{L}\p{M}]{2,}(:[0-9]{1,5})?(/[^\p{Z}\s]*)?`)
+	tldrURIPattern   = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*:[^\p{Z}\s<>()]+`)
+	tldrEmailPattern = regexp.MustCompile(`[^\p{Z}\s@<>]+@[^\p{Z}\s@<>]+`)
 )
 
 type tldrReplyReference struct {

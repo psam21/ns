@@ -136,6 +136,48 @@ func TestValidateTldrContent(t *testing.T) {
 	}
 }
 
+func TestSharedTldrContentVectors(t *testing.T) {
+	type vector struct {
+		Name   string `json:"name"`
+		Text   string `json:"text"`
+		Repeat *struct {
+			Text  string `json:"text"`
+			Count int    `json:"count"`
+		} `json:"repeat"`
+		Valid bool   `json:"valid"`
+		Code  string `json:"code"`
+	}
+	data, err := os.ReadFile("testdata/tldr-content-vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors []vector
+	if err := json.Unmarshal(data, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	for _, vector := range vectors {
+		t.Run(vector.Name, func(t *testing.T) {
+			content := vector.Text
+			if vector.Repeat != nil {
+				content = strings.Repeat(vector.Repeat.Text, vector.Repeat.Count)
+			}
+			_, err := validateTldrEvent(nostr.Event{Kind: tldrThoughtKind, Content: content})
+			if (err == nil) != vector.Valid {
+				t.Fatalf("valid=%v, want %v; error=%v", err == nil, vector.Valid, err)
+			}
+			if err != nil && vector.Code == "content-too-long" && !strings.Contains(err.Error(), "grapheme clusters") {
+				t.Fatalf("expected grapheme count rejection, got %v", err)
+			}
+			if err != nil && vector.Code == "content-has-link" && !strings.Contains(err.Error(), "links") {
+				t.Fatalf("expected link rejection, got %v", err)
+			}
+			if err != nil && vector.Code == "content-empty" && !strings.Contains(err.Error(), "empty") {
+				t.Fatalf("expected empty-content rejection, got %v", err)
+			}
+		})
+	}
+}
+
 func TestValidateTldrThoughtTags(t *testing.T) {
 	tests := []struct {
 		name string
@@ -178,6 +220,42 @@ func TestValidateTldrReplyTagsRejectsNestedAndUnknownReferences(t *testing.T) {
 	tags = append(tags, nostr.Tag{"t", "extra"})
 	if _, err := validateTldrReplyTags(tags); err == nil {
 		t.Fatal("unsupported reply tag was accepted")
+	}
+}
+
+func TestValidateTldrReplyTagsRejectsMalformedReferences(t *testing.T) {
+	valid := nostr.Tags{
+		{"E", testTldrEventID, "", testTldrAuthor},
+		{"K", "2104"},
+		{"P", testTldrAuthor},
+		{"e", testTldrEventID, "", testTldrAuthor},
+		{"k", "2104"},
+		{"p", testTldrAuthor},
+	}
+	tests := []struct {
+		name string
+		tags nostr.Tags
+	}{
+		{name: "empty tag", tags: append(append(nostr.Tags{}, valid...), nostr.Tag{})},
+		{name: "duplicate root", tags: append(append(nostr.Tags{}, valid...), valid[0])},
+		{name: "missing author", tags: append(nostr.Tags{}, valid[:2]...)},
+		{name: "invalid event ID", tags: func() nostr.Tags {
+			tags := append(nostr.Tags{}, valid...)
+			tags[0][1] = "not-an-event-id"
+			return tags
+		}()},
+		{name: "different root and parent", tags: func() nostr.Tags {
+			tags := append(nostr.Tags{}, valid...)
+			tags[3][1] = strings.Repeat("c", 64)
+			return tags
+		}()},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := validateTldrReplyTags(test.tags); err == nil {
+				t.Fatal("malformed TLDR reply references were accepted")
+			}
+		})
 	}
 }
 

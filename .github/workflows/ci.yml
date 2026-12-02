@@ -126,7 +126,7 @@ jobs:
           go build ./... 2>&1 | tee ../temp/tldr-build.log
           go test -race -tags=integration -coverpkg=./internal/relay,./internal/storage \
             -coverprofile=../temp/tldr-coverage.out \
-            ./internal/relay ./internal/storage -count=1 2>&1 | tee ../temp/tldr-postgres.log
+            ./internal/relay ./internal/storage -count=1 -v 2>&1 | tee ../temp/tldr-postgres.log
       - name: Upload admission evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

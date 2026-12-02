@@ -3,7 +3,9 @@
 package storage
 
 import (
+	"context"
 	"errors"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -157,6 +159,15 @@ func TestTldrMigrationPreservesLegacyAdmissionUnknown(t *testing.T) {
 	if err := db.InsertEvent(t.Context(), event); err != nil {
 		t.Fatal(err)
 	}
+	targetKey := nostr.GeneratePrivateKey()
+	target := signedTldr(t, targetKey, 2104, "Pre-migration target", nostr.Tags{})
+	if err := db.InsertEvent(t.Context(), target); err != nil {
+		t.Fatal(err)
+	}
+	deletion := signedTldr(t, targetKey, 5, "", nostr.Tags{{"e", target.ID}})
+	if err := db.InsertEvent(t.Context(), deletion); err != nil {
+		t.Fatal(err)
+	}
 	for range 2 {
 		if err := db.InitializeSchema(t.Context()); err != nil {
 			t.Fatal(err)
@@ -165,6 +176,157 @@ func TestTldrMigrationPreservesLegacyAdmissionUnknown(t *testing.T) {
 	var unknown bool
 	if err := pool.QueryRow(t.Context(), "SELECT admitted_at IS NULL FROM events WHERE id=$1", event.ID).Scan(&unknown); err != nil || !unknown {
 		t.Fatalf("legacy admission was invented: %v %v", unknown, err)
+	}
+	var tombstoneCount int
+	if err := pool.QueryRow(t.Context(),
+		"SELECT count(*) FROM event_deletions WHERE event_id=$1 AND pubkey=$2 AND admitted_at IS NULL",
+		target.ID, target.PubKey).Scan(&tombstoneCount); err != nil || tombstoneCount != 1 {
+		t.Fatalf("legacy deletion was not preserved exactly once: count=%d err=%v", tombstoneCount, err)
+	}
+	var migrationCount int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM relay_schema_migrations WHERE version=1").Scan(&migrationCount); err != nil || migrationCount != 1 {
+		t.Fatalf("expected one recorded migration, count=%d err=%v", migrationCount, err)
+	}
+}
+
+func TestTldrReplyAndDeletionSerializeOnParent(t *testing.T) {
+	for _, deletionFirst := range []bool{false, true} {
+		name := "reply-first"
+		if deletionFirst {
+			name = "deletion-first"
+		}
+		t.Run(name, func(t *testing.T) {
+			db := tldrTestDB(t)
+			key := nostr.GeneratePrivateKey()
+			parent := signedTldr(t, key, 2104, "Race parent", nostr.Tags{})
+			if _, err := db.InsertTldrEvent(t.Context(), parent); err != nil {
+				t.Fatal(err)
+			}
+			reply := signedTldr(t, nostr.GeneratePrivateKey(), 1111, "Race reply", nostr.Tags{
+				{"E", parent.ID, "", parent.PubKey}, {"K", "2104"}, {"P", parent.PubKey},
+				{"e", parent.ID, "", parent.PubKey}, {"k", "2104"}, {"p", parent.PubKey},
+			})
+			deletion := signedTldr(t, key, 5, "", nostr.Tags{{"e", parent.ID}})
+			processor := NewEventProcessor(t.Context(), db, 1)
+			t.Cleanup(processor.Shutdown)
+
+			blocker, err := db.Pool.Begin(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer blocker.Rollback(context.Background())
+			if _, err := blocker.Exec(t.Context(),
+				"SELECT pg_advisory_xact_lock(hashtext($1))", parent.ID); err != nil {
+				t.Fatal(err)
+			}
+			type result struct {
+				kind int
+				err  error
+			}
+			results := make(chan result, 2)
+			start := func(event nostr.Event) {
+				go func() {
+					results <- result{kind: event.Kind, err: processor.ProcessDurableEvent(t.Context(), event)}
+				}()
+			}
+			if deletionFirst {
+				start(deletion)
+				waitForAdvisoryWaiters(t, db, 1)
+				start(reply)
+			} else {
+				start(reply)
+				waitForAdvisoryWaiters(t, db, 1)
+				start(deletion)
+			}
+			waitForAdvisoryWaiters(t, db, 2)
+			if err := blocker.Commit(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			var replyErr, deletionErr error
+			for range 2 {
+				select {
+				case result := <-results:
+					if result.kind == 1111 {
+						replyErr = result.err
+					} else {
+						deletionErr = result.err
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatal("concurrent admission/deletion did not complete")
+				}
+			}
+			if deletionErr != nil {
+				t.Fatalf("authorized parent deletion failed: %v", deletionErr)
+			}
+			if deletionFirst && !errors.Is(replyErr, ErrTldrAdmissionRejected) {
+				t.Fatalf("reply after committed parent deletion was not rejected: %v", replyErr)
+			}
+			if !deletionFirst && replyErr != nil {
+				t.Fatalf("reply serialized before parent deletion was rejected: %v", replyErr)
+			}
+			if exists, err := db.EventExists(t.Context(), parent.ID); err != nil || exists {
+				t.Fatalf("parent survived deletion: %v %v", exists, err)
+			}
+			replyExists, err := db.EventExists(t.Context(), reply.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if replyExists == deletionFirst {
+				t.Fatalf("reply presence %v does not match serialized order deletionFirst=%v", replyExists, deletionFirst)
+			}
+		})
+	}
+}
+
+func waitForAdvisoryWaiters(t *testing.T, db *DB, minimum int) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	for {
+		var count int
+		err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event = 'advisory' AND query LIKE '%AS event_lock%'
+			AND pid <> pg_backend_pid()`).Scan(&count)
+		if err != nil {
+			t.Fatalf("could not observe advisory lock waiters: %v", err)
+		}
+		if count >= minimum {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("observed %d advisory lock waiters, wanted at least %d: %v", count, minimum, ctx.Err())
+		default:
+			runtime.Gosched()
+		}
+	}
+}
+
+func TestTldrTombstoneMigrationSynthetic100k(t *testing.T) {
+	pool := testutil.Postgres(t)
+	if _, err := pool.Exec(t.Context(), `CREATE TABLE events (
+		id TEXT PRIMARY KEY,
+		pubkey TEXT NOT NULL,
+		kind BIGINT NOT NULL,
+		tags JSONB
+	)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO events (id, pubkey, kind, tags)
+		SELECT repeat(lpad(to_hex(n), 16, '0'), 4), repeat('a', 64), 5,
+			jsonb_build_array(jsonb_build_array('e', repeat(lpad(to_hex(n + 100000), 16, '0'), 4)))
+		FROM generate_series(1, 100000) AS n`); err != nil {
+		t.Fatal(err)
+	}
+	db := &DB{Pool: pool, Bloom: bloom.New(1000, 3), state: DBStateConnected}
+	started := time.Now()
+	if err := db.InitializeSchema(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("synthetic 100k kind-5 backfill duration: %s", time.Since(started))
+	var count int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM event_deletions").Scan(&count); err != nil || count != 100000 {
+		t.Fatalf("migrated %d of 100000 synthetic deletion references: %v", count, err)
 	}
 }
 

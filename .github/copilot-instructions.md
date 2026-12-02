@@ -119,12 +119,16 @@ tests observe the real handler blocked inside PostgreSQL before checking the
 WebSocket ACK and independently reading committed rows.
 
 Startup adds nullable `events.admitted_at` and owner-scoped `event_deletions`.
+The historical tombstone backfill is recorded in `relay_schema_migrations` and
+runs once under a PostgreSQL advisory lock, not on every process start. Its
+duration is logged when applied; no production-scale or production-data cost
+has been measured.
 Historical events/deletion references retain unknown admission time; migration
 never backdates credit. New admissions use PostgreSQL `clock_timestamp()` at
 insert, after lock acquisition. Deletion atomically preserves that timestamp
 in a tombstone, removes the owned target and stores the signed request.
 Deleting a deletion request cannot remove the target's tombstone. Startup
-backfill is idempotent; its production-scale cost has not been measured.
+backfill is transactionally idempotent.
 
 Run isolated tests with `TLDR_TEST_DATABASE_URL` pointing only to a task-owned
 local PostgreSQL instance; tests create and clean individual schemas, not the
@@ -137,15 +141,21 @@ go test -race -tags=integration ./internal/relay ./internal/storage -count=1 \
   2>&1 | tee ../temp/tldr-postgres.log
 ```
 
-CI adds PostgreSQL 16 coverage. Keep the canonical signed/invalid-vector
-snapshot aligned with TLDR Town's `protocol/vectors/tldr-event-vectors.json`.
-Passing those vectors is not complete Unicode/text parity: diagnostic probes
-found that the TypeScript validator accepts `object.method` and 210 Devanagari
-conjuncts while Go rejects them, and TypeScript rejects the Cyrillic domain
-`пример.рф` while Go accepts it. The draft's ASCII link regex and Unicode
-grapheme version must be reconciled with the client before F04 can close or
-this branch can merge/deploy. Neither implementation currently recognizes
-every international domain; a shared bounded corpus/policy is required.
+CI adds PostgreSQL 16 coverage. Keep both canonical snapshots aligned with
+TLDR Town's `protocol/vectors/tldr-event-vectors.json` and
+`protocol/vectors/tldr-content-vectors.json`. The content corpus pins
+Unicode 15.0 grapheme behavior, rejects explicit schemes and email-shaped
+strings, and treats Unicode dotted labels with a multi-letter suffix as
+link-like (including ambiguous `object.method`). This intentionally favors
+consistent no-link enforcement over a changeable TLD allowlist. The shared
+corpus covers representative text, not every possible Unicode string; do not
+claim universal parity from it.
+
+Storage integration tests also serialize reply admission and parent deletion
+in both orders using observed PostgreSQL advisory-lock waits: a reply that wins
+may remain stored after its parent is deleted; one that follows the committed
+deletion is rejected. This does not claim that replies are transactionally
+removed or that operators can force global deletion.
 
 The `gofmt` check is a CI gate (`fmt` job). 25 Go files had drifted out of
 compliance invisibly, which means a real formatting error in a new change
