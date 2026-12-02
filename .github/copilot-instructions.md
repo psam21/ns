@@ -859,6 +859,25 @@ pull request is explicitly requested. Review NIP specifications before changing
 validators or the advertised registry, and add or update focused tests whenever
 behaviour changes.
 
+### Closing issues
+
+**An issue is not done until it is closed with the evidence attached.** A
+closed issue with no comment is indistinguishable from one closed by accident,
+and the next person to read it has to re-derive everything. Before closing,
+post a comment carrying:
+
+- the **commit SHA(s)** and what each changed;
+- the **commands run and their real output** — not "tests pass" but the
+  `go test ./...` / `run_coverage.sh --static` / integration-script output;
+- for a warn-first rule, the **`nostr_relay_validation_warnings_total{nip}`
+  counter** proving the validator runs;
+- any **audit claim that measurement contradicted**, since the issue body is
+  what a future reader will trust;
+- the **deployed commit** and how it was verified live.
+
+Then close with `gh issue close <n> --repo psam21/ns --reason completed`. Close
+the master tracking issue last, with a table linking each child to its commit.
+
 ### Streaming output and temporary files
 
 **Stream long output; never redirect it to a file and read it back.** Use
