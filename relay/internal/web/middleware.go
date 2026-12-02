@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Shugur-Network/relay/internal/logger"
+	"github.com/psam21/ns/relay/internal/logger"
 	"go.uber.org/zap"
 )
 

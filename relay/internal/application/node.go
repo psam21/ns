@@ -7,15 +7,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/config"
-	"github.com/Shugur-Network/relay/internal/constants"
-	"github.com/Shugur-Network/relay/internal/domain"
-	"github.com/Shugur-Network/relay/internal/limiter"
-	"github.com/Shugur-Network/relay/internal/logger"
-	"github.com/Shugur-Network/relay/internal/relay"
-	"github.com/Shugur-Network/relay/internal/storage"
-	"github.com/Shugur-Network/relay/internal/workers"
 	nostr "github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/config"
+	"github.com/psam21/ns/relay/internal/constants"
+	"github.com/psam21/ns/relay/internal/domain"
+	"github.com/psam21/ns/relay/internal/limiter"
+	"github.com/psam21/ns/relay/internal/logger"
+	"github.com/psam21/ns/relay/internal/relay"
+	"github.com/psam21/ns/relay/internal/storage"
+	"github.com/psam21/ns/relay/internal/workers"
 	"go.uber.org/zap"
 )
 

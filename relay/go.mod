@@ -1,4 +1,4 @@
-module github.com/Shugur-Network/relay
+module github.com/psam21/ns/relay
 
 go 1.26.10
 

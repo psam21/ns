@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/Shugur-Network/relay/internal/constants"
 	nostr "github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/constants"
 )
 
 // ValidateTimeCapsuleEvent validates time capsule events according to NIP-XX

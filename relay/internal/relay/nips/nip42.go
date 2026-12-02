@@ -5,9 +5,9 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/Shugur-Network/relay/internal/logger"
 	nostr "github.com/nbd-wtf/go-nostr"
 	"github.com/nbd-wtf/go-nostr/nip42"
+	"github.com/psam21/ns/relay/internal/logger"
 	"go.uber.org/zap"
 )
 

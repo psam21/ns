@@ -3,9 +3,9 @@ package domain
 import (
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/config"
-	"github.com/Shugur-Network/relay/internal/storage"
 	nostr "github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/config"
+	"github.com/psam21/ns/relay/internal/storage"
 )
 
 // NodeInterface defines the core capabilities required by the relay.

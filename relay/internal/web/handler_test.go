@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/constants"
-	"github.com/Shugur-Network/relay/internal/metrics"
-	"github.com/Shugur-Network/relay/internal/storage"
+	"github.com/psam21/ns/relay/internal/constants"
+	"github.com/psam21/ns/relay/internal/metrics"
+	"github.com/psam21/ns/relay/internal/storage"
 	"go.uber.org/zap"
 )
 

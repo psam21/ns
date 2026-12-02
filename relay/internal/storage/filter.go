@@ -8,7 +8,7 @@ import (
 
 	nostr "github.com/nbd-wtf/go-nostr"
 
-	"github.com/Shugur-Network/relay/internal/constants"
+	"github.com/psam21/ns/relay/internal/constants"
 )
 
 // Why these queries use `IN (...)` and not `= ANY(ARRAY[...])`

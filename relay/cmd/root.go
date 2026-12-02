@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/application"
-	"github.com/Shugur-Network/relay/internal/config"
-	"github.com/Shugur-Network/relay/internal/logger"
-	"github.com/Shugur-Network/relay/internal/metrics"
+	"github.com/psam21/ns/relay/internal/application"
+	"github.com/psam21/ns/relay/internal/config"
+	"github.com/psam21/ns/relay/internal/logger"
+	"github.com/psam21/ns/relay/internal/metrics"
 	"go.uber.org/zap"
 
 	"github.com/spf13/cobra"

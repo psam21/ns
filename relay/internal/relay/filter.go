@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Shugur-Network/relay/internal/constants"
 	nostr "github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/constants"
 )
 
 // parseFilterFromRaw merges any "#p", "#e", etc. keys into Filter.Tags.

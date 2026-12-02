@@ -111,7 +111,7 @@ cd "$RELAY_DIR" || log_error "Cannot cd to $RELAY_DIR"
 
 # Make the local origin explicit: the tests run against the files on
 # disk in this repo's relay/ folder. The module path printed by `go test`
-# (e.g. github.com/Shugur-Network/relay/...) is just Go's package
+# (e.g. github.com/psam21/ns/relay/...) is just Go's package
 # identifier, not a remote import.
 GO_MODULE=$(head -1 go.mod 2>/dev/null | awk '{print $2}')
 log_info "Testing local relay sources at $RELAY_DIR (module: ${GO_MODULE:-unknown})"

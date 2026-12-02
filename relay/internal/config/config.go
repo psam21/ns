@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/logger"
 	validator "github.com/go-playground/validator/v10"
+	"github.com/psam21/ns/relay/internal/logger"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
 )

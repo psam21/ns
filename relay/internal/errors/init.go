@@ -3,7 +3,7 @@ package errors
 import (
 	"net/http"
 
-	"github.com/Shugur-Network/relay/internal/logger"
+	"github.com/psam21/ns/relay/internal/logger"
 	"go.uber.org/zap"
 )
 

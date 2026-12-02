@@ -3,7 +3,7 @@ package relay
 import (
 	"testing"
 
-	"github.com/Shugur-Network/relay/internal/constants"
+	"github.com/psam21/ns/relay/internal/constants"
 )
 
 // TestParseFilterPreservesExplicitLimitZero is the regression test for the

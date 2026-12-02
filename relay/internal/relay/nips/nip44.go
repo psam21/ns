@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Shugur-Network/relay/internal/relay/nips/common"
 	nostr "github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/relay/nips/common"
 )
 
 const (

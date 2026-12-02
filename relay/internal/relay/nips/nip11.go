@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/Shugur-Network/relay/internal/config"
-	"github.com/Shugur-Network/relay/internal/constants"
 	nip11 "github.com/nbd-wtf/go-nostr/nip11"
+	"github.com/psam21/ns/relay/internal/config"
+	"github.com/psam21/ns/relay/internal/constants"
 )
 
 // CustomRelayInformationDocument extends the standard NIP-11 document with NIP-XX Time Capsules capability

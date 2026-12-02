@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/logger"
-	"github.com/Shugur-Network/relay/internal/metrics"
 	nostr "github.com/nbd-wtf/go-nostr"
 	"github.com/nbd-wtf/go-nostr/nip77/negentropy"
 	"github.com/nbd-wtf/go-nostr/nip77/negentropy/storage/vector"
+	"github.com/psam21/ns/relay/internal/logger"
+	"github.com/psam21/ns/relay/internal/metrics"
 	"go.uber.org/zap"
 )
 

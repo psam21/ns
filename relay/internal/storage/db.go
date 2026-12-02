@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/constants"
-	"github.com/Shugur-Network/relay/internal/logger"
-	"github.com/Shugur-Network/relay/internal/metrics"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/psam21/ns/relay/internal/constants"
+	"github.com/psam21/ns/relay/internal/logger"
+	"github.com/psam21/ns/relay/internal/metrics"
 	"github.com/willf/bloom"
 
 	"go.uber.org/zap"

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/relay/nips"
 	"github.com/gorilla/websocket"
 	nostr "github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/relay/nips"
 	"golang.org/x/time/rate"
 )
 

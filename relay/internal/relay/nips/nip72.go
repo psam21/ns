@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Shugur-Network/relay/internal/relay/nips/common"
 	"github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/relay/nips/common"
 )
 
 // NIP-72: Moderated Communities (Reddit-style Nostr Communities)

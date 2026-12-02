@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/config"
-	"github.com/Shugur-Network/relay/internal/identity"
 	nip11 "github.com/nbd-wtf/go-nostr/nip11"
+	"github.com/psam21/ns/relay/internal/config"
+	"github.com/psam21/ns/relay/internal/identity"
 )
 
 // Database constants

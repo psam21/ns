@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/config"
-	"github.com/Shugur-Network/relay/internal/logger"
 	nostr "github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/config"
+	"github.com/psam21/ns/relay/internal/logger"
 	"go.uber.org/zap"
 )
 

@@ -1,9 +1,9 @@
 package application
 
 import (
-	"github.com/Shugur-Network/relay/internal/config"
-	"github.com/Shugur-Network/relay/internal/domain"
-	"github.com/Shugur-Network/relay/internal/storage"
+	"github.com/psam21/ns/relay/internal/config"
+	"github.com/psam21/ns/relay/internal/domain"
+	"github.com/psam21/ns/relay/internal/storage"
 )
 
 // DB returns the node's database instance.

@@ -6,7 +6,7 @@ import (
 
 	nostr "github.com/nbd-wtf/go-nostr"
 
-	"github.com/Shugur-Network/relay/internal/constants"
+	"github.com/psam21/ns/relay/internal/constants"
 )
 
 // TestBuildQueryNeverDropsAuthors is the regression test for a filter that

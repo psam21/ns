@@ -4,8 +4,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/config"
-	"github.com/Shugur-Network/relay/internal/storage"
+	"github.com/psam21/ns/relay/internal/config"
+	"github.com/psam21/ns/relay/internal/storage"
 )
 
 // EventValidator provides validation services for Nostr events

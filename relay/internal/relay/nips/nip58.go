@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Shugur-Network/relay/internal/relay/nips/common"
 	nostr "github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/relay/nips/common"
 )
 
 // ValidateBadgeDefinition validates NIP-58 badge definition events (kind 30009)

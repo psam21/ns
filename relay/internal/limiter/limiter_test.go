@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/config"
+	"github.com/psam21/ns/relay/internal/config"
 )
 
 func testLimit() RateLimit {

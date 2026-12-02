@@ -13,7 +13,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
 
-	"github.com/Shugur-Network/relay/internal/logger"
+	"github.com/psam21/ns/relay/internal/logger"
 )
 
 var log = logger.New("metrics")

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Shugur-Network/relay/internal/logger"
-	"github.com/Shugur-Network/relay/internal/metrics"
-	"github.com/Shugur-Network/relay/internal/relay/nips"
 	nostr "github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/logger"
+	"github.com/psam21/ns/relay/internal/metrics"
+	"github.com/psam21/ns/relay/internal/relay/nips"
 	"go.uber.org/zap"
 )
 

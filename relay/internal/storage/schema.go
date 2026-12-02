@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Shugur-Network/relay/internal/logger"
 	"github.com/jackc/pgx/v5"
+	"github.com/psam21/ns/relay/internal/logger"
 	"go.uber.org/zap"
 )
 
