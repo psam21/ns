@@ -282,7 +282,7 @@ func (h *Handler) HandleDashboard(w http.ResponseWriter, r *http.Request) {
 				"87": "Ecash Mint Discovery",
 				"88": "Polls",
 				"89": "App Handlers",
-				"90": "Data Vending Machine",
+				"90": "Data Vending Machines",
 				"92": "Media Attachments",
 				"94": "File Metadata",
 				"98": "HTTP Auth",

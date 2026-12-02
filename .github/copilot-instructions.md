@@ -757,6 +757,12 @@ config and Docker files, the root README, and the deploy systemd units.
 | `govulncheck ./...` — relay's own code | 0 |
 | `govulncheck ./...` — indirect modules | 1 (GO-2026-5932, no fix available, unused) |
 
+Alert #161 (minimatch, GHSA-cf2h-pxjq-68xw) was **dismissed as `NOT_USED`**: it
+is a dev-only transitive of `nodemon`, the lockfile resolves 11.0.10 against a
+vulnerable range of `>= 11.0.0, <= 11.0.6`, and the pnpm override is tightened
+to `^11.0.7` so a future resolution cannot fall back into range. The alert had
+gone stale — GitHub had not re-scanned since before the fix.
+
 ```bash
 gh api repos/psam21/ns/dependabot/alerts --jq '[.[]|select(.state=="open")]|length'
 (cd blossom && pnpm audit)
@@ -800,6 +806,7 @@ re-check the `using:` line rather than trusting this list.
 | `relay/internal/relay/nip86.go` | Relay Management API |
 | `relay/internal/relay/nips/nip45.go` | COUNT and HyperLogLog |
 | `relay/internal/relay/nips/nip22.go` | NIP-22 comments: `ValidateComment` (enforced) + `ValidateCommentScope` (warn-first) |
+| `relay/internal/relay/nips/nip90.go` | NIP-90 data vending: request/result/feedback tag shapes (enforced, advertised) |
 | `relay/internal/storage/filter.go` | Compiled-filter query builder (`IN (...)`, never `= ANY`) |
 | `relay/internal/storage/queries.go` | PostgreSQL persistence, `buildFilterWhere`, event aggregation |
 | `relay/internal/storage/filter_test.go` | Filter-builder regression tests |
@@ -891,3 +898,6 @@ complete connection URLs.
 - **`nak --tag` splits its value on `=`, so a tag whose ELEMENTS contain `=` arrives mangled.** NIP-22's `E`/`e` tags carry a relay hint and a 4th-element pubkey; `--tag E=<id>=wss://relay=...=<pubkey>` reaches the relay as a single-element value and produces `invalid event ID`, which reads exactly like a relay bug. Build such events as JSON and pipe them to `nak event` on stdin. **A flag parser's separator is part of the interface, not an implementation detail.**
 - **A warn-first wrapper must cover only the rules that are actually new.** Wrapping all of `ValidateComment` in `warnThen` made an empty comment acceptable, because the pre-existing non-empty-content guard sat inside the wrapper with the new scope rules. Production caught it; the unit tests did not. Split into an enforced function and a warn-first function, call both, and pin it with a test that fails against the combined shape. **`warnThen` is a statement about specific rules, never about a function.**
 - **An audit's headline percentage can be stale by the time you read it.** NIP-22 was filed as "9,524 of 9,524 comments (100%) have no uppercase root tag". Measured at implementation time: 9,112 of 9,537 (95.5%) already complied, and the real violations were 425 events (4.5%). The proposed fix was still right, but the justification was not, and "100%" would have been quoted into the commit message. **Re-measure every number in an audit before repeating it; the population moves.**
+- **A pnpm `overrides` entry is a RANGE, not a pin, and Dependabot reads it.** Bumping the lockfile to a patched version does not clear an alert if the override still permits the vulnerable range: `minimatch: ^11.0.1` allows any 11.x, so the next resolution can land back inside `>= 11.0.0, <= 11.0.6`. Tighten the override itself (`^11.0.7`) and regenerate the lockfile. **When a bump "fixes" an advisory but the alert stays open, check the range that authorised the old version, not just the resolved one.**
+- **A Dependabot alert can stay open after the fix, and the API to clear it is dismissal.** GitHub re-scans on its own schedule; `updated_at == created_at` on an alert whose manifest is already patched is the signature of a stale scan, not a live exposure. Confirm by reading the manifest on `origin/main` and comparing the resolved version against `vulnerable_version_range`. To clear it, `gh api graphql` with `dismissRepositoryVulnerabilityAlert` — the enum is `NOT_USED`, `INACCURATE`, `TOLERABLE_RISK`, `NO_BANDWIDTH`, `FIX_STARTED` (not `NOT_USED_IN_PRODUCTION`), and the node id comes from `repository.vulnerabilityAlerts`. **Verify staleness against the remote manifest before dismissing; a dismissal is a claim, and a wrong one hides a real alert.**
+- **Do not filter the output that is the evidence.** Piping a deploy through `grep -E "ACTIVE|PASS"` or a test run through `tail -5` reduces a 200-line verification to a 6-line summary, and the operator cannot tell a clean run from a truncated one. Stream with `tee` to a gitignored `.tmp/` and let all of it print. `head`/`tail`/`timeout` are for inspecting a file you already know the shape of, never for the run whose result you are reporting. **If the output is too large to show, say so and give the path — do not silently truncate.**
