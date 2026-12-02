@@ -221,6 +221,24 @@ func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
 			tags:  nostr.Tags{{"server", "ftp://blossom.example.com"}},
 			check: nips.ValidateBlossomServerList,
 		},
+		{
+			name:  "NIP-66 bare hostname d tag",
+			kind:  30166,
+			tags:  nostr.Tags{{"d", "relay.example.com"}},
+			check: nips.ValidateRelayDiscovery,
+		},
+		{
+			name:  "NIP-71 video without imeta",
+			kind:  21,
+			tags:  nostr.Tags{{"title", "no media"}},
+			check: nips.ValidateVideoEvent,
+		},
+		{
+			name:  "NIP-75 goal without relays",
+			kind:  9041,
+			tags:  nostr.Tags{{"amount", "210000"}},
+			check: nips.ValidateZapGoal,
+		},
 	}
 
 	for _, tt := range tests {

@@ -643,6 +643,20 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 	// NIP-B7 Blossom server list
 	case 10063:
 		return warnThen("NIP-B7", nips.ValidateBlossomServerList(*event))
+	// NIP-64 Chess (PGN). Nothing is stored under this kind, so the rule is
+	// enforced rather than warned: there is no backfill to break.
+	case 64:
+		return nips.ValidateChess(*event)
+	// NIP-66 Relay Discovery. The `d` tag's presence is already required by
+	// RequiredTags; this adds the value format.
+	case 30166:
+		return warnThen("NIP-66", nips.ValidateRelayDiscovery(*event))
+	// NIP-71 Video Events (normal, addressable normal, short-form vertical)
+	case 21, 34235, 34236:
+		return warnThen("NIP-71", nips.ValidateVideoEvent(*event))
+	// NIP-75 Zap Goals
+	case 9041:
+		return warnThen("NIP-75", nips.ValidateZapGoal(*event))
 	// NIP-72 Moderated Communities validation
 	case 34550:
 		return nips.ValidateCommunityDefinition(event)

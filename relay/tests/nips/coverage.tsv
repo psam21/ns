@@ -47,17 +47,17 @@ NIP-59	relay-event	integration	test_nip59.sh	Gift wrapping
 NIP-60	relay-event	integration	test_nip60.sh	Cashu wallet events
 NIP-61	relay-event	integration	test_nip61.sh	Nutzap events
 NIP-62	relay-control	contract	registry-contract	Request to vanish
-NIP-64	relay-event	contract	registry-contract	Chess events
+NIP-64	relay-event	integration	test_nip64_66_71_75.sh	Chess events; PGN content enforced
 NIP-65	relay-event	integration	test_nip65.sh	Relay list metadata
-NIP-66	client-ecosystem	manual	manual	Relay discovery and liveness ecosystem behavior
+NIP-66	relay-event	integration	test_nip64_66_71_75.sh	Relay discovery d-tag URL format in warn-first
 NIP-67	relay-control	contract	registry-contract	EOSE completeness hints
 NIP-69	relay-event	contract	registry-contract	Peer-to-peer order events
 NIP-70	relay-control	contract	registry-contract	Protected events
-NIP-71	relay-event	contract	registry-contract	Video events
-NIP-75	relay-event	contract	registry-contract	Zap goals
+NIP-71	relay-event	integration	test_nip64_66_71_75.sh	Video events; imeta required in warn-first
+NIP-75	relay-event	integration	test_nip64_66_71_75.sh	Zap goals; amount and relays required in warn-first
 NIP-77	relay-control	contract	registry-contract	Negentropy synchronization
 NIP-78	relay-event	integration	test_nip78.sh	Application-specific data
-NIP-7D	relay-event	contract	registry-contract	Forum thread events
+NIP-7D	relay-event	contract	registry-contract	Forum thread events; kind 11 convention, replies covered by NIP-22
 NIP-84	relay-event	integration	test_nip84_88_99_b7.sh	Highlight events; quote-highlight mention rule in warn-first
 NIP-85	relay-event	contract	registry-contract	Trusted assertion events; client-side key management, no relay validator
 NIP-86	relay-control	contract	registry-contract	Relay management API
