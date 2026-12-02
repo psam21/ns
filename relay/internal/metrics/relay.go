@@ -371,6 +371,19 @@ var (
 		Help: "The total number of events dropped due to admission-control pressure",
 	}, []string{"reason"})
 
+	// ValidationWarnings counts events that violate a NIP requirement this
+	// relay has chosen to warn about rather than reject.
+	//
+	// It exists so a warn-first rollout is observable. A warning that nothing
+	// counts is indistinguishable from a validator that is not running, which
+	// is the same failure mode as a limit that validates but is never read.
+	// The label is the NIP identifier so an operator can see which rule is
+	// firing before deciding to enforce it.
+	ValidationWarnings = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "nostr_relay_validation_warnings_total",
+		Help: "The total number of events that violated a NIP requirement currently in warn-first mode",
+	}, []string{"nip"})
+
 	// HTTP metrics
 	HTTPRequests = promauto.NewCounter(prometheus.CounterOpts{
 		Name: "nostr_relay_http_requests_total",

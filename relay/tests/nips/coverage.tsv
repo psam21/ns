@@ -58,16 +58,16 @@ NIP-75	relay-event	contract	registry-contract	Zap goals
 NIP-77	relay-control	contract	registry-contract	Negentropy synchronization
 NIP-78	relay-event	integration	test_nip78.sh	Application-specific data
 NIP-7D	relay-event	contract	registry-contract	Forum thread events
-NIP-84	relay-event	contract	registry-contract	Highlight events
-NIP-85	relay-event	contract	registry-contract	Trusted assertion events
+NIP-84	relay-event	integration	test_nip84_88_99_b7.sh	Highlight events; quote-highlight mention rule in warn-first
+NIP-85	relay-event	contract	registry-contract	Trusted assertion events; client-side key management, no relay validator
 NIP-86	relay-control	contract	registry-contract	Relay management API
 NIP-87	relay-event	contract	registry-contract	Cashu and Fedimint discovery
-NIP-88	relay-event	contract	registry-contract	Poll events
+NIP-88	relay-event	integration	test_nip84_88_99_b7.sh	Poll events; option shape in warn-first
 NIP-89	client-ecosystem	manual	manual	Application-handler discovery is client-facing
 NIP-92	relay-event	contract	registry-contract	Media attachment tags
 NIP-94	relay-event	contract	registry-contract	File metadata events
-NIP-98	relay-control	contract	registry-contract	HTTP authentication
-NIP-99	relay-event	contract	registry-contract	Classified listing events
+NIP-98	relay-control	contract	registry-contract	HTTP authentication; implemented in blossom/, not the relay
+NIP-99	relay-event	integration	test_nip84_88_99_b7.sh	Classified listing events; price grammar in warn-first
 NIP-A0	relay-event	contract	registry-contract	Voice message events
 NIP-A4	relay-event	contract	registry-contract	Public message events
 NIP-B0	relay-event	contract	registry-contract	Web bookmark events

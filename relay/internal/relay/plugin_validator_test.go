@@ -8,6 +8,7 @@ import (
 
 	"github.com/Shugur-Network/relay/internal/config"
 	"github.com/Shugur-Network/relay/internal/constants"
+	"github.com/Shugur-Network/relay/internal/relay/nips"
 	nostr "github.com/nbd-wtf/go-nostr"
 )
 
@@ -161,6 +162,90 @@ func TestValidateEventEnforcesAdvertisedCreatedAtWindow(t *testing.T) {
 			}
 			if !tt.wantValid && !strings.Contains(reason, tt.wantIn) {
 				t.Errorf("rejection reason %q does not contain %q", reason, tt.wantIn)
+			}
+		})
+	}
+}
+
+// warnFirstTestPubkey is a valid 32-byte hex pubkey for the warn-first fixtures.
+const warnFirstTestPubkey = "3698dce79f3b443cb8d62877630c7954bbcf6b920f5b78b3d3e2a90cf18f1fed"
+
+// TestWarnFirstValidatorsDoNotReject pins the warn-first rollout contract.
+//
+// NIP-84/88/99/B7 are newly enforced against populations whose real-world
+// conformance was measured but is not guaranteed. warnThen must therefore
+// count and log a violation without rejecting the event; rejecting now would
+// silently drop events from clients that predate the rule.
+//
+// The assertion is on the observable outcome: a malformed event of each kind
+// still validates, while the same malformed event is rejected when the
+// underlying validator is called directly. That second half is the negative
+// control -- without it, a warnThen that swallowed every error unconditionally
+// would pass.
+func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
+	cfg := &config.Config{
+		Relay: config.RelayConfig{
+			MinPowDifficulty: 0,
+			ThrottlingConfig: config.ThrottlingConfig{MaxContentLen: 64000},
+		},
+	}
+	validator := NewPluginValidator(cfg, nil)
+
+	tests := []struct {
+		name  string
+		kind  int
+		tags  nostr.Tags
+		check func(nostr.Event) error
+	}{
+		{
+			name:  "NIP-84 quote highlight missing mention",
+			kind:  9802,
+			tags:  nostr.Tags{{"comment", "nice"}, {"p", warnFirstTestPubkey}},
+			check: nips.ValidateHighlight,
+		},
+		{
+			name:  "NIP-88 poll with no options",
+			kind:  1068,
+			tags:  nostr.Tags{{"relay", "wss://relay.example.com"}},
+			check: nips.ValidatePoll,
+		},
+		{
+			name:  "NIP-99 non-numeric price",
+			kind:  30402,
+			tags:  nostr.Tags{{"price", "free", "USD"}},
+			check: nips.ValidateClassified,
+		},
+		{
+			name:  "NIP-B7 non-http server URL",
+			kind:  10063,
+			tags:  nostr.Tags{{"server", "ftp://blossom.example.com"}},
+			check: nips.ValidateBlossomServerList,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Negative control: the raw validator must reject this event, or the
+			// test below proves nothing.
+			if err := tt.check(nostr.Event{Kind: tt.kind, PubKey: warnFirstTestPubkey, Tags: tt.tags}); err == nil {
+				t.Fatalf("%s: raw validator accepted the malformed event; the warn-first assertion would be vacuous", tt.name)
+			}
+
+			secretKey := nostr.GeneratePrivateKey()
+			event := nostr.Event{
+				Kind:      tt.kind,
+				CreatedAt: nostr.Now(),
+				PubKey:    warnFirstTestPubkey,
+				Tags:      tt.tags,
+				Content:   "warn-first regression",
+			}
+			if err := event.Sign(secretKey); err != nil {
+				t.Fatalf("sign test event: %v", err)
+			}
+
+			valid, reason := validator.ValidateEvent(context.Background(), event)
+			if !valid {
+				t.Errorf("warn-first validator rejected the event: %s", reason)
 			}
 		})
 	}

@@ -630,6 +630,19 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 		return nips.ValidateNutzapEvent(event)
 	case 10019:
 		return nips.ValidateNutzapInfoEvent(event)
+	// NIP-84 Highlights. Only quote highlights are checked; see ValidateHighlight
+	// for why the MUST is scoped to events carrying a `comment` tag.
+	case 9802:
+		return warnThen("NIP-84", nips.ValidateHighlight(*event))
+	// NIP-88 Polls
+	case 1068:
+		return warnThen("NIP-88", nips.ValidatePoll(*event))
+	// NIP-99 Classified Listings (active and draft share the shape)
+	case 30402, 30403:
+		return warnThen("NIP-99", nips.ValidateClassified(*event))
+	// NIP-B7 Blossom server list
+	case 10063:
+		return warnThen("NIP-B7", nips.ValidateBlossomServerList(*event))
 	// NIP-72 Moderated Communities validation
 	case 34550:
 		return nips.ValidateCommunityDefinition(event)
@@ -908,5 +921,27 @@ func (pv *PluginValidator) validateMetadataEvent(event nostr.Event) error {
 		return fmt.Errorf("about field too long (max 500 characters)")
 	}
 
+	return nil
+}
+
+// warnThen runs a NIP validator in warn-first mode: a violation is counted and
+// logged but does not reject the event.
+//
+// This is the rollout mechanism for a newly enforced NIP whose real-world
+// violation rate is unknown or high. Rejecting immediately would silently drop
+// events from clients that predate the rule, and the drop would be invisible
+// because the client only sees a generic rejection. Counting first turns "we
+// think this is safe" into a measurement.
+//
+// Once nostr_relay_validation_warnings_total stops advancing for a rule, the
+// warnThen wrapper can be removed and the validator returned directly.
+func warnThen(nip string, err error) error {
+	if err == nil {
+		return nil
+	}
+	metrics.ValidationWarnings.WithLabelValues(nip).Inc()
+	logger.Warn("NIP validation warning (not rejecting)",
+		zap.String("nip", nip),
+		zap.Error(err))
 	return nil
 }
