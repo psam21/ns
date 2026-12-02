@@ -722,9 +722,21 @@ through to the operation it is meant to bound:
 
 ### Legacy reference policy
 
-`github.com/Shugur-Network/relay` (126 import references across 57 files) and
-the branding guard in `relay/cmd/root_test.go` are **retained by policy**. Four
-references were replaced in the 2026-09-03 audit: two workflow repo guards
+`github.com/Shugur-Network/relay` and the branding guard in
+`relay/cmd/root_test.go` are **retained by policy**.
+
+Measured 2026-12-02: **85 files** match `shugur` in GitHub code search (86
+locally -- `relay/.gitignore` is excluded from search), carrying **251**
+occurrences. Of those, **135 are Go import lines across 63 files**; the module
+path alone accounts for more than half of every occurrence, which is why the
+count has *grown* (126/57 at the 2026-09-03 audit) rather than shrunk: new
+files were added, and every one of them imports the module path.
+
+**Do not read a rising count as a regression.** It is the expected consequence
+of adding code under a retained module path. The number to watch is the
+non-import remainder, which is what the reference-class table below governs.
+
+Four references were replaced in the 2026-09-03 audit: two workflow repo guards
 (`Shugur-Network/relay` → `psam21/ns`), one stale-bot message, and one comment
 in `internal/application/node.go`. Reference classes and their treatment:
 
@@ -752,8 +764,20 @@ The four replaced references were: `docker-security-scan.yml` and
 `merge-queue.yml` repo guards (`Shugur-Network/relay` → `psam21/ns`), the
 `stale.yml` bot message (`Shugur Relay project` → `relay.epochshield.com Relay project`),
 and a comment in `relay/internal/application/node.go` (`run the Shugur node` →
-`run the relay.epochshield.com relay`). Verified clean at the time: Blossom source, Blossom
-config and Docker files, the root README, and the deploy systemd units.
+`run the relay.epochshield.com relay`). Those three workflow files no longer
+exist -- `.github/workflows/` now holds only `ci.yml` -- so the two repo guards
+went with them.
+
+Re-verified clean 2026-12-02: Blossom source, Blossom config and Docker files
+(zero matches outside `node_modules`/`build`/`admin/dist`), the root `README.md`
+(zero), and the deploy systemd units and Caddyfile. The one `deploy/` match is
+`ns-deploy-full.sh`, and it is a comment explaining that the Go module path is
+not a branding string.
+
+Two known non-import residue classes, both deliberate: `relay/.gitignore`
+carries three ignore patterns (`.shugur`, `test_shugur.sh`, `shugur-net/`) for
+legacy local scratch paths, and the `relay/LICENSE` notice must keep its
+original copyright line.
 
 ## Dependency security state
 
@@ -927,4 +951,5 @@ complete connection URLs.
 - **An audit's headline percentage can be stale by the time you read it.** NIP-22 was filed as "9,524 of 9,524 comments (100%) have no uppercase root tag". Measured at implementation time: 9,112 of 9,537 (95.5%) already complied, and the real violations were 425 events (4.5%). The proposed fix was still right, but the justification was not, and "100%" would have been quoted into the commit message. **Re-measure every number in an audit before repeating it; the population moves.**
 - **A pnpm `overrides` entry is a RANGE, not a pin, and Dependabot reads it.** Bumping the lockfile to a patched version does not clear an alert if the override still permits the vulnerable range: `minimatch: ^11.0.1` allows any 11.x, so the next resolution can land back inside `>= 11.0.0, <= 11.0.6`. Tighten the override itself (`^11.0.7`) and regenerate the lockfile. **When a bump "fixes" an advisory but the alert stays open, check the range that authorised the old version, not just the resolved one.**
 - **A Dependabot alert can stay open after the fix, and the API to clear it is dismissal.** GitHub re-scans on its own schedule; `updated_at == created_at` on an alert whose manifest is already patched is the signature of a stale scan, not a live exposure. Confirm by reading the manifest on `origin/main` and comparing the resolved version against `vulnerable_version_range`. To clear it, `gh api graphql` with `dismissRepositoryVulnerabilityAlert` — the enum is `NOT_USED`, `INACCURATE`, `TOLERABLE_RISK`, `NO_BANDWIDTH`, `FIX_STARTED` (not `NOT_USED_IN_PRODUCTION`), and the node id comes from `repository.vulnerabilityAlerts`. **Verify staleness against the remote manifest before dismissing; a dismissal is a claim, and a wrong one hides a real alert.**
+- **A retained module path makes a branding-reference count grow, and that is not a regression.** The audit recorded "126 import references across 57 files" for `github.com/Shugur-Network/relay`; measured 2026-12-02 it is 135 across 63, and 85 files match `shugur` overall. Every new Go file imports the module path, so the total rises with every feature while the *policy* is unchanged. **Quote the non-import remainder when reporting branding progress, not the raw total** -- otherwise the number looks like drift and someone "fixes" it with a mass replace, which the module-path migration is explicitly reserved for.
 - **Do not filter the output that is the evidence.** Piping a deploy through `grep -E "ACTIVE|PASS"` or a test run through `tail -5` reduces a 200-line verification to a 6-line summary, and the operator cannot tell a clean run from a truncated one. Stream with `tee` to a gitignored `.tmp/` and let all of it print. `head`/`tail`/`timeout` are for inspecting a file you already know the shape of, never for the run whose result you are reporting. **If the output is too large to show, say so and give the path — do not silently truncate.**
