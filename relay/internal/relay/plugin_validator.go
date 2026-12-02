@@ -722,7 +722,15 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 			}
 		}
 		// Fallback to regular comment validation
-		return nips.ValidateComment(event)
+		//
+		// Warn-first: NIP-22's uppercase-root rule is not enforced yet. Measured
+		// on production, 425 of 9,537 comments (4.5%) violate at least one of the
+		// root/parent case rules -- 388 with no `P` author tag, 79 with no `K`,
+		// 19 with no `p`, 9 with no root scope at all. Rejecting those on deploy
+		// would break a working comment path for a rule clients do not yet emit
+		// consistently, so every violation is counted and logged instead. Flip
+		// `warnThen` to a plain `return` once the counter has been observed flat.
+		return warnThen("NIP-22", nips.ValidateComment(event))
 	case 4550:
 		return nips.ValidateApprovalEvent(event)
 	// NIP-47 Nostr Wallet Connect validation (request/response only - info handled above)

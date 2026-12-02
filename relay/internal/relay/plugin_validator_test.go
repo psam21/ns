@@ -311,6 +311,17 @@ func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
 			tags:  nostr.Tags{{"t", "Javelin"}, {"t", "javelin"}},
 			check: nips.ValidateHashtags,
 		},
+		{
+			// 425 of 9,537 stored comments (4.5%) violate at least one NIP-22
+			// case rule -- 388 have no `P` author tag, 79 no `K`, 19 no `p`, 9
+			// no root scope at all. This is the shape the relay must keep
+			// accepting while the rule is warn-first.
+			name:    "NIP-22 lowercase-only scope",
+			kind:    1111,
+			content: "comment without a root scope",
+			tags:    nostr.Tags{{"e", "3affff80f8cf432829040a1a294c25b628aa8e56c2ad9ab0701024425d0ec7e0"}, {"k", "1"}, {"p", warnFirstTestPubkey}},
+			check:   func(e nostr.Event) error { return nips.ValidateComment(&e) },
+		},
 	}
 
 	for _, tt := range tests {
