@@ -72,9 +72,16 @@ else
 fi
 
 # The same event must be findable by its external kind, which is what `k` is for.
+#
+# Note `-k` is nak's KIND flag; the tag filter is `--tag k=<value>`. Using
+# `-k isbn` filters on event kind 0 (isbn parses as 0) and returns nothing,
+# which looks exactly like a broken index.
 sleep "${NIP73_INDEX_DELAY:-1}"
-K_FILTER=$(nak req -k isbn --tag k=isbn "$RELAY" 2>/dev/null)
-if echo "$K_FILTER" | grep -Fq "\"i\":\"isbn:$ISBN\""; then
+K_FILTER=$(nak req --tag k=isbn -l 5 "$RELAY" 2>/dev/null)
+# Match the `i` tag inside the tags array. The separator is `","` because the
+# tag is a JSON array element, not an object member -- grepping for `"i":"..."`
+# (object form) reports a working index as broken.
+if echo "$K_FILTER" | grep -Fq "\"i\",\"isbn:$ISBN\""; then
     print_result "Event retrievable by #k isbn filter" true
 else
     print_result "Event retrievable by #k isbn filter" false
