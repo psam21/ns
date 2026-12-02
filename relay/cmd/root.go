@@ -17,6 +17,22 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// bootstrapLogger returns a logger for the config-loading phase, before
+// config.yaml has been read and before the application logger is built.
+//
+// It deliberately writes to stderr only. config.Load needs a non-nil logger so
+// it can report legacy environment variable names; the previous nil argument
+// made that reporting unreachable. The file writer configured in config.yaml is
+// set up later, when the application logger is initialised from the loaded
+// config, so nothing is lost by starting with stderr here.
+func bootstrapLogger() *zap.Logger {
+	l, err := zap.NewDevelopment()
+	if err != nil {
+		return zap.NewNop()
+	}
+	return l
+}
+
 var (
 	cfgFile string         // Path to custom config file (optional)
 	cfg     *config.Config // Global reference to loaded configuration
@@ -37,9 +53,21 @@ var rootCmd = &cobra.Command{
 			return nil
 		}
 
-		// Load configuration (use nil logger to avoid sync issues)
+		// Load configuration.
+		//
+		// A real logger is required here, not optional: config.Load uses it to
+		// report legacy SHUGUR_* variable names. Passing nil (as this did, with
+		// the comment "avoid sync issues") made warnOnLegacyEnvironment return
+		// immediately, so the deprecation warning was unreachable dead code --
+		// measured on production, zero warnings across a restart that set
+		// SHUGUR_DATABASE_URL. The warning is the whole point of a compatibility
+		// alias: without it an operator has no signal to migrate.
+		//
+		// The logger is built from defaults at this stage; Load merges the file
+		// and environment afterwards, so a logging.* override in config.yaml is
+		// applied when the application logger is constructed later.
 		var err error
-		cfg, err = config.Load(cfgFile, nil)
+		cfg, err = config.Load(cfgFile, bootstrapLogger())
 		if err != nil {
 			return fmt.Errorf("failed to load configuration: %v", err)
 		}
