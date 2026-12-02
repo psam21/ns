@@ -17,8 +17,8 @@ NIP-24	relay-event	contract	registry-contract	Metadata fields and tags
 NIP-25	relay-event	integration	test_nip25.sh	Reaction events
 NIP-27	relay-event	contract	registry-contract	Text-note references
 NIP-29	relay-control	contract	registry-contract	Relay-based groups
-NIP-30	relay-event	contract	registry-contract	Custom emoji references
-NIP-32	relay-event	contract	registry-contract	Labeling events
+NIP-30	relay-event	integration	test_nip30_32.sh	Custom emoji shortcode charset in warn-first
+NIP-32	relay-event	integration	test_nip30_32.sh	Labeling L/l namespace pairing in warn-first
 NIP-34	relay-event	contract	registry-contract	Git-related events
 NIP-35	relay-event	contract	registry-contract	Torrent events
 NIP-36	relay-event	contract	registry-contract	Sensitive-content tags

@@ -239,6 +239,22 @@ func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
 			tags:  nostr.Tags{{"amount", "210000"}},
 			check: nips.ValidateZapGoal,
 		},
+		{
+			name:  "NIP-30 emoji shortcode with a space",
+			kind:  1,
+			tags:  nostr.Tags{{"emoji", "Big Brain", "https://example.com/e.png"}},
+			check: nips.ValidateEmojiEvent,
+		},
+		{
+			name: "NIP-32 label mark matching no namespace",
+			kind: 1985,
+			tags: nostr.Tags{
+				{"L", "one"},
+				{"l", "a", "two"},
+				{"p", warnFirstTestPubkey},
+			},
+			check: nips.ValidateLabel,
+		},
 	}
 
 	for _, tt := range tests {

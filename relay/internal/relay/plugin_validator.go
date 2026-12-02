@@ -468,7 +468,10 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 	switch event.Kind {
 	case 0:
 		// NIP-05: Validate nip05 identifier in user metadata
-		return nips.ValidateNIP05Metadata(event)
+		if err := nips.ValidateNIP05Metadata(event); err != nil {
+			return err
+		}
+		return warnIfEmojiInvalid(event)
 	case 3:
 		return nips.ValidateFollowList(event)
 	case 4:
@@ -476,7 +479,10 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 	case 5:
 		return nips.ValidateEventDeletion(event)
 	case 7:
-		return nips.ValidateReaction(event)
+		if err := nips.ValidateReaction(event); err != nil {
+			return err
+		}
+		return warnIfEmojiInvalid(event)
 	case 8:
 		return nips.ValidateBadgeAward(event)
 	case 14, 15, 10050:
@@ -567,7 +573,10 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 			return err
 		}
 		// NIP-92: Media Attachments (imeta) - validate imeta tags
-		return nips.ValidateNIP92Event(event)
+		if err := nips.ValidateNIP92Event(event); err != nil {
+			return err
+		}
+		return warnIfEmojiInvalid(event)
 	case 30078:
 		return nips.ValidateApplicationSpecificData(event)
 	case 13194:
@@ -657,10 +666,22 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 	// NIP-75 Zap Goals
 	case 9041:
 		return warnThen("NIP-75", nips.ValidateZapGoal(*event))
+	// NIP-32 Labeling
+	case 1985:
+		return warnThen("NIP-32", nips.ValidateLabel(*event))
+	// NIP-30 Custom Emoji on the one kind that has no other dedicated validator.
+	case 30315:
+		return warnIfEmojiInvalid(event)
 	// NIP-72 Moderated Communities validation
 	case 34550:
 		return nips.ValidateCommunityDefinition(event)
 	case 1111:
+		// NIP-30 custom emoji tags, when present.
+		if hasEmojiTag(event.Tags) {
+			if err := warnThen("NIP-30", nips.ValidateEmojiEvent(*event)); err != nil {
+				return err
+			}
+		}
 		// Check if this is a community post (has community A tag) or regular comment
 		for _, tag := range event.Tags {
 			if len(tag) >= 2 && tag[0] == "A" && strings.HasPrefix(tag[1], "34550:") {
@@ -958,4 +979,30 @@ func warnThen(nip string, err error) error {
 		zap.String("nip", nip),
 		zap.Error(err))
 	return nil
+}
+
+// warnIfEmojiInvalid runs the NIP-30 emoji tag validator when the event carries
+// an `emoji` tag, in warn-first mode.
+//
+// Returns nil when there is no emoji tag, so the common case costs one pass
+// over the tags and emits nothing.
+func warnIfEmojiInvalid(event *nostr.Event) error {
+	if !hasEmojiTag(event.Tags) {
+		return nil
+	}
+	return warnThen("NIP-30", nips.ValidateEmojiEvent(*event))
+}
+
+// hasEmojiTag reports whether tags carries an `emoji` tag.
+//
+// Used to avoid running the NIP-30 validator -- and emitting a warning -- for
+// the overwhelming majority of kind 0/1/7/1111/30315 events that carry no
+// emoji tags at all.
+func hasEmojiTag(tags nostr.Tags) bool {
+	for _, tag := range tags {
+		if len(tag) > 0 && tag[0] == nips.TagNameEmoji {
+			return true
+		}
+	}
+	return false
 }
