@@ -570,7 +570,7 @@ services:
       - relay_network
 
   relay:
-    image: ghcr.io/shugur-network/relay:latest
+    image: ghcr.io/psam21/ns:latest
     container_name: relay
     restart: unless-stopped
     environment:

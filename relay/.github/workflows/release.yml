@@ -17,7 +17,7 @@ concurrency:
 env:
   GO_VERSION: "1.24.4"
   REGISTRY: ghcr.io
-  IMAGE_NAME: shugur-network/relay
+  IMAGE_NAME: psam21/ns
 
 jobs:
   # Validate release prerequisites

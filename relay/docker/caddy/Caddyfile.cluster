@@ -1,4 +1,4 @@
-# Caddyfile for Shugur Relay Cluster
+# Caddyfile for relay.epochshield.com Relay Cluster
 # Multi-node cluster configuration with load balancing
 # This file should be used when setting up a load balancer in front of multiple cluster nodes
 

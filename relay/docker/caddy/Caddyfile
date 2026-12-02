@@ -1,9 +1,9 @@
-# Caddyfile for Shugur Relay - Standalone Installation
+# Caddyfile for relay.epochshield.com Relay - Standalone Installation
 # Auto-generated configuration for complete reverse proxy setup
 # This handles all HTTP/HTTPS traffic routing and SSL certificates automatically
 # NOTE: Metrics endpoint is secured internally for maximum security
 
-shu02.shugur.net {
+relay.example.com {
     # Reverse proxy to relay WebSocket server
     reverse_proxy relay:8080 {
         # Full WebSocket support with proper headers
@@ -49,7 +49,7 @@ shu02.shugur.net {
     
     # Professional error handling
     handle_errors {
-        respond "Shugur Relay temporarily unavailable - please try again shortly" 503
+        respond "relay.epochshield.com Relay temporarily unavailable - please try again shortly" 503
     }
 }
 

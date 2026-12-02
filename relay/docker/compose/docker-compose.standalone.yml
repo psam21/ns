@@ -24,7 +24,9 @@ services:
       - relay_network
 
   relay:
-    image: ghcr.io/shugur-network/relay:latest
+    build:
+      context: ../..
+      dockerfile: Dockerfile
     container_name: relay-dev
     restart: unless-stopped
     # SECURITY: No external ports - all traffic routes through Caddy

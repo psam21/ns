@@ -6,7 +6,9 @@
 services:
   # Relay Service Node 1
   relay-node1:
-    image: ghcr.io/shugur-network/relay:latest
+    build:
+      context: ../..
+      dockerfile: Dockerfile
     container_name: relay-node1
     hostname: relay-node1
     restart: unless-stopped

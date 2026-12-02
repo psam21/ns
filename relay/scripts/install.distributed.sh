@@ -400,7 +400,7 @@ EOF
   cat > "$CLUSTER_DIR/$node_id/config/docker-compose.yml" << EOF
 services:
   relay:
-    image: ghcr.io/shugur-network/relay:latest
+    image: ghcr.io/psam21/ns:latest
     container_name: relay
     hostname: relay
     environment:
