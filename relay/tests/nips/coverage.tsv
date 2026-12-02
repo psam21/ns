@@ -19,12 +19,12 @@ NIP-27	relay-event	contract	registry-contract	Text-note references
 NIP-29	relay-control	contract	registry-contract	Relay-based groups
 NIP-30	relay-event	integration	test_nip30_32.sh	Custom emoji shortcode charset in warn-first
 NIP-32	relay-event	integration	test_nip30_32.sh	Labeling L/l namespace pairing in warn-first
-NIP-34	relay-event	contract	registry-contract	Git-related events
-NIP-35	relay-event	contract	registry-contract	Torrent events
+NIP-34	relay-event	integration	test_nip34_35_37_38_39.sh	Git event structure in warn-first
+NIP-35	relay-event	integration	test_nip34_35_37_38_39.sh	Torrent V1 info hash in warn-first
 NIP-36	relay-event	contract	registry-contract	Sensitive-content tags
-NIP-37	relay-event	contract	registry-contract	Draft wrap events
-NIP-38	relay-event	contract	registry-contract	User status events
-NIP-39	relay-event	contract	registry-contract	External identity fields
+NIP-37	relay-event	integration	test_nip34_35_37_38_39.sh	Draft wrap encryption in warn-first
+NIP-38	relay-event	integration	test_nip34_35_37_38_39.sh	User status d tag in warn-first
+NIP-39	relay-event	integration	test_nip34_35_37_38_39.sh	External identity provider charset in warn-first
 NIP-40	relay-event	integration	test_nip40.sh	Expiration timestamps
 NIP-42	relay-control	integration	test_nip42.sh	Client authentication challenge and signed AUTH event
 NIP-43	relay-control	contract	registry-contract	Relay access metadata

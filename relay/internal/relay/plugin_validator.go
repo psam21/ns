@@ -671,7 +671,23 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 		return warnThen("NIP-32", nips.ValidateLabel(*event))
 	// NIP-30 Custom Emoji on the one kind that has no other dedicated validator.
 	case 30315:
+		// NIP-38: the `d` tag names the status type.
+		if err := warnThen("NIP-38", nips.ValidateUserStatus(*event)); err != nil {
+			return err
+		}
 		return warnIfEmojiInvalid(event)
+	// NIP-34 git events: repository announcements, state, patches and PRs.
+	case 30617, 30618, 1617, 1618:
+		return warnThen("NIP-34", nips.ValidateGitEvent(*event))
+	// NIP-35 torrents
+	case 2003:
+		return warnThen("NIP-35", nips.ValidateTorrent(*event))
+	// NIP-37 draft wraps
+	case 31234:
+		return warnThen("NIP-37", nips.ValidateDraftWrap(*event))
+	// NIP-39 external identities
+	case 10011:
+		return warnThen("NIP-39", nips.ValidateExternalIdentity(*event))
 	// NIP-72 Moderated Communities validation
 	case 34550:
 		return nips.ValidateCommunityDefinition(event)

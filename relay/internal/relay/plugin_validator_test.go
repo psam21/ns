@@ -192,10 +192,11 @@ func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
 	validator := NewPluginValidator(cfg, nil)
 
 	tests := []struct {
-		name  string
-		kind  int
-		tags  nostr.Tags
-		check func(nostr.Event) error
+		name    string
+		kind    int
+		content string
+		tags    nostr.Tags
+		check   func(nostr.Event) error
 	}{
 		{
 			name:  "NIP-84 quote highlight missing mention",
@@ -255,23 +256,60 @@ func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
 			},
 			check: nips.ValidateLabel,
 		},
+		{
+			name:  "NIP-34 repo announcement without d",
+			kind:  30617,
+			tags:  nostr.Tags{{"name", "ngit"}},
+			check: nips.ValidateGitEvent,
+		},
+		{
+			name:  "NIP-35 torrent with a v2 hash",
+			kind:  2003,
+			tags:  nostr.Tags{{"x", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+			check: nips.ValidateTorrent,
+		},
+		{
+			// Content must be non-empty, or a blank deletion is assumed and the
+			// base64 check is skipped by design.
+			name:    "NIP-37 draft wrap with plaintext content",
+			kind:    31234,
+			content: `{"content":"secret draft"}`,
+			tags:    nostr.Tags{{"d", "draft-1"}, {"k", "1"}},
+			check:   nips.ValidateDraftWrap,
+		},
+		{
+			name:  "NIP-38 status without d",
+			kind:  30315,
+			tags:  nostr.Tags{{"r", "https://example.com"}},
+			check: nips.ValidateUserStatus,
+		},
+		{
+			name:  "NIP-39 i tag with uppercase provider",
+			kind:  10011,
+			tags:  nostr.Tags{{"i", "GitHub:semisol", "proof"}},
+			check: nips.ValidateExternalIdentity,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Negative control: the raw validator must reject this event, or the
 			// test below proves nothing.
-			if err := tt.check(nostr.Event{Kind: tt.kind, PubKey: warnFirstTestPubkey, Tags: tt.tags}); err == nil {
+			if err := tt.check(nostr.Event{Kind: tt.kind, PubKey: warnFirstTestPubkey, Content: tt.content, Tags: tt.tags}); err == nil {
 				t.Fatalf("%s: raw validator accepted the malformed event; the warn-first assertion would be vacuous", tt.name)
 			}
 
 			secretKey := nostr.GeneratePrivateKey()
+			content := tt.content
+			if content == "" {
+				content = "warn-first regression"
+			}
 			event := nostr.Event{
 				Kind:      tt.kind,
 				CreatedAt: nostr.Now(),
 				PubKey:    warnFirstTestPubkey,
 				Tags:      tt.tags,
-				Content:   "warn-first regression",
+				Content:   content,
 			}
 			if err := event.Sign(secretKey); err != nil {
 				t.Fatalf("sign test event: %v", err)
