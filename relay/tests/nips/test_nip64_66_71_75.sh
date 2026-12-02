@@ -76,8 +76,15 @@ fi
 
 # Empty content is the one thing NIP-64 rejects. Assert rejection rather than
 # acceptance: this kind is enforced, not warned.
-EMPTY_CHESS=$(nak event -k 64 -c "" "$RELAY" 2>/dev/null)
-if [ -z "$EMPTY_CHESS" ]; then
+#
+# The check must look for nak's explicit failure text, not for empty output.
+# nak prints the signed event JSON to stdout BEFORE attempting the publish, so
+# a rejected event still produces non-empty stdout -- testing `-z "$out"` would
+# report a rejection as an acceptance. This is the same class of error as
+# reading a `000` HTTP code as a server response: the client's own output is
+# not the relay's answer.
+EMPTY_CHESS=$(nak event -k 64 -c "" "$RELAY" 2>&1)
+if echo "$EMPTY_CHESS" | grep -q 'failed:'; then
     print_result "Empty chess content rejected" true "64"
 else
     print_result "Empty chess content rejected" false "64"
