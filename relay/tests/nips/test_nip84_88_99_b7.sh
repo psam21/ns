@@ -47,11 +47,27 @@ print_result() {
 #
 # Prints the accepted event id on success. A warn-first relay accepts every
 # well-formed signed event, so a non-empty id is the pass condition.
+#
+# Retries because a burst of publishes from one host can hit the relay's
+# per-connection accept rate: the failure mode is `context deadline exceeded`
+# while connecting, which is a client-side timeout and not a rejection. Without
+# the retry that shows up as a flaky validator failure -- the same class of
+# mistake as reading a `000` HTTP code as a server error.
 publish() {
     local content=$1
     local kind=$2
     shift 2
-    nak event -k "$kind" -c "$content" "$@" "$RELAY" 2>/dev/null
+    local attempt
+    for attempt in 1 2 3 4; do
+        local out
+        out=$(nak event -k "$kind" -c "$content" "$@" "$RELAY" 2>/dev/null)
+        if [ ! -z "$out" ]; then
+            printf '%s\n' "$out"
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
 }
 
 echo -e "${BLUE}Starting relay.epochshield.com relay NIPs Tests${NC}\n"
@@ -69,10 +85,9 @@ fi
 
 # A quote highlight whose p tag lacks the `mention` attribute. This violates the
 # NIP-84 MUST but must still be accepted while warn-first is in effect.
-HIGHLIGHT_QUOTE=$(nak event -k 9802 -c "NIP-84 quote highlight" \
+HIGHLIGHT_QUOTE=$(publish "NIP-84 quote highlight" 9802 \
     --tag comment="quoted" \
-    --tag p=3698dce79f3b443cb8d62877630c7954bbcf6b920f5b78b3d3e2a90cf18f1fed \
-    "$RELAY" 2>/dev/null)
+    --tag p=3698dce79f3b443cb8d62877630c7954bbcf6b920f5b78b3d3e2a90cf18f1fed)
 if [ ! -z "$HIGHLIGHT_QUOTE" ]; then
     print_result "Quote highlight missing mention accepted (warn-first)" true "84"
 else
