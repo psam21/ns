@@ -708,19 +708,29 @@ through to the operation it is meant to bound:
    `nip28`, `nip33`, `nip72`, `nostr_web`, `time_capsules` test NIPs the relay
    does not advertise. They should be brought up to date with current behaviour
    or deleted. Until then they are correctly skipped and correctly reported.
-6. **Go module-path migration is scheduled** for 2027-03-01 (issues #109/#118),
-   tracked by milestone "Go module-path migration" and master issue #167:
+6. **Removing the `github.com/Shugur-Network/*` dependency is scheduled** for
+   2027-03-01 (issues #109/#118), tracked by milestone "Go module-path
+   migration" and master issue #167.
 
-   | # | Scope | Blocked by |
+   It is **five dependency classes, not one** — the module path is only the
+   largest:
+
+   | Class | Sites | Issue |
    |---|---|---|
-   | #168 | Decide target path, confirm inventory | — |
-   | #169 | Serve `go-import` metadata (vanity option only) | #168 |
-   | #170 | Atomic rewrite of `go.mod` + 63 files | #168, #169 |
-   | #171 | Clean-clone verification, empty module cache | #170 |
-   | #172 | Release note and doc updates | #171 |
+   | Go module path (build-time) | 63 files, 16 import lines | #170 |
+   | `ghcr.io/shugur-network/relay` images (**runtime**) | 4 files | #173 |
+   | Issue-template links to upstream | 4 links | #174 |
+   | Caddy hostname `shu02.shugur.net` | 1 file | #175 |
+   | Residue sweep | audit | #176 |
 
-   Partial changes are prohibited: a mixed old/new import tree does not compile,
-   so the rewrite is one commit.
+   Sequencing: #168 target path → #169 `go-import` metadata → #170 atomic
+   rewrite → #171 clean-clone check → #172 release note. #173/#174/#175 are
+   independent; #176 closes the milestone.
+
+   Partial changes are prohibited on the Go path: a mixed old/new import tree
+   does not compile, so the rewrite is one commit. The container images are the
+   class most likely to be missed, because they are a **runtime** pull that
+   breaks deployments regardless of what the imports say.
 
    Two prerequisites verified 2026-12-02, so they need not be re-checked:
 
