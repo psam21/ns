@@ -42,6 +42,12 @@ var nip22ParentKinds = map[string]bool{"k": true, "e": true, "a": true, "i": tru
 var nip22ScopeLetter = map[string]string{"E": "e", "A": "a", "I": "i"}
 
 // ValidateComment validates a NIP-22 comment event (kind 1111).
+//
+// This is the ENFORCED subset: the checks that predate the warn-first rollout
+// and must keep rejecting. The newly added root/parent case rules live in
+// ValidateCommentScope and are warn-first, because wrapping this whole function
+// in warnThen would also stop rejecting an empty comment -- a guard that was
+// never part of the relaxed rule set and that clients rely on.
 func ValidateComment(evt *nostr.Event) error {
 	if evt.Kind != 1111 {
 		return fmt.Errorf("invalid event kind for comment: %d", evt.Kind)
@@ -52,6 +58,14 @@ func ValidateComment(evt *nostr.Event) error {
 		return fmt.Errorf("comment must have content")
 	}
 
+	return nil
+}
+
+// ValidateCommentScope validates NIP-22's root/parent scope case rules.
+//
+// Split from ValidateComment so the warn-first rollout covers exactly the new
+// rules. See the call site for the measured violation counts.
+func ValidateCommentScope(evt *nostr.Event) error {
 	rootTags := make([]nostr.Tag, 0, 2)
 	for _, tag := range evt.Tags {
 		if len(tag) >= 2 && nip22RootKinds[tag[0]] {

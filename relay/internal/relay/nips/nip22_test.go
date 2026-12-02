@@ -32,7 +32,7 @@ func nip22RootEvent() *nostr.Event {
 
 func TestValidateCommentAcceptsSpecExamples(t *testing.T) {
 	t.Run("root comment on an event", func(t *testing.T) {
-		if err := ValidateComment(nip22RootEvent()); err != nil {
+		if err := ValidateCommentScope(nip22RootEvent()); err != nil {
 			t.Fatalf("spec example rejected: %v", err)
 		}
 	})
@@ -48,7 +48,7 @@ func TestValidateCommentAcceptsSpecExamples(t *testing.T) {
 			{"k", "30023"},
 			{"p", "3c9849383bdea883b0bd16fece1ed36d37e37cdde3ce43b17ea4e9192ec11289"},
 		}
-		if err := ValidateComment(evt); err != nil {
+		if err := ValidateCommentScope(evt); err != nil {
 			t.Fatalf("addressable root rejected: %v", err)
 		}
 	})
@@ -62,7 +62,7 @@ func TestValidateCommentAcceptsSpecExamples(t *testing.T) {
 			{"k", "0"},
 			{"p", nip22Pubkey},
 		}
-		if err := ValidateComment(evt); err != nil {
+		if err := ValidateCommentScope(evt); err != nil {
 			t.Fatalf("profile root rejected: %v", err)
 		}
 	})
@@ -78,7 +78,7 @@ func TestValidateCommentAcceptsSpecExamples(t *testing.T) {
 			{"k", "1111"},
 			{"p", nip22Pubkey},
 		}
-		if err := ValidateComment(evt); err != nil {
+		if err := ValidateCommentScope(evt); err != nil {
 			t.Fatalf("reply rejected: %v", err)
 		}
 	})
@@ -91,7 +91,7 @@ func TestValidateCommentAcceptsSpecExamples(t *testing.T) {
 			{"i", "https://abc.com/articles/1"},
 			{"k", "web"},
 		}
-		if err := ValidateComment(evt); err != nil {
+		if err := ValidateCommentScope(evt); err != nil {
 			t.Fatalf("external root rejected: %v", err)
 		}
 	})
@@ -104,7 +104,7 @@ func TestValidateCommentRejectsMissingRootScope(t *testing.T) {
 		{"k", "1063"},
 		{"p", nip22Pubkey},
 	}
-	err := ValidateComment(evt)
+	err := ValidateCommentScope(evt)
 	if err == nil {
 		t.Fatal("lowercase-only comment accepted")
 	}
@@ -122,7 +122,7 @@ func TestValidateCommentRequiresKindTags(t *testing.T) {
 			{"e", nip22EventID},
 			{"k", "1063"},
 		}
-		if err := ValidateComment(evt); err == nil || !strings.Contains(err.Error(), "K tag") {
+		if err := ValidateCommentScope(evt); err == nil || !strings.Contains(err.Error(), "K tag") {
 			t.Fatalf("expected K tag error, got %v", err)
 		}
 	})
@@ -135,7 +135,7 @@ func TestValidateCommentRequiresKindTags(t *testing.T) {
 			{"P", nip22Pubkey},
 			{"e", nip22EventID},
 		}
-		if err := ValidateComment(evt); err == nil || !strings.Contains(err.Error(), "k tag") {
+		if err := ValidateCommentScope(evt); err == nil || !strings.Contains(err.Error(), "k tag") {
 			t.Fatalf("expected k tag error, got %v", err)
 		}
 	})
@@ -151,7 +151,7 @@ func TestValidateCommentRejectsCaseMismatch(t *testing.T) {
 		{"a", nip22Addr},
 		{"k", "34550"},
 	}
-	err := ValidateComment(evt)
+	err := ValidateCommentScope(evt)
 	if err == nil {
 		t.Fatal("case mismatch accepted")
 	}
@@ -168,7 +168,7 @@ func TestValidateCommentRequiresRootAuthor(t *testing.T) {
 		{"e", nip22EventID},
 		{"k", "1063"},
 	}
-	err := ValidateComment(evt)
+	err := ValidateCommentScope(evt)
 	if err == nil {
 		t.Fatal("missing P accepted")
 	}
@@ -189,7 +189,7 @@ func TestValidateCommentRejectsAuthorDisagreement(t *testing.T) {
 			{"k", "1063"},
 			{"p", nip22Pubkey},
 		}
-		if err := ValidateComment(evt); err == nil || !strings.Contains(err.Error(), "disagrees") {
+		if err := ValidateCommentScope(evt); err == nil || !strings.Contains(err.Error(), "disagrees") {
 			t.Fatalf("expected disagreement error, got %v", err)
 		}
 	})
@@ -205,7 +205,7 @@ func TestValidateCommentRejectsAuthorDisagreement(t *testing.T) {
 			{"k", "1111"},
 			{"p", nip22Pubkey},
 		}
-		if err := ValidateComment(evt); err == nil || !strings.Contains(err.Error(), "disagrees") {
+		if err := ValidateCommentScope(evt); err == nil || !strings.Contains(err.Error(), "disagrees") {
 			t.Fatalf("expected disagreement error, got %v", err)
 		}
 	})
@@ -301,7 +301,7 @@ func TestValidateCommentRejectsMalformedValues(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			evt := nip22RootEvent()
 			evt.Tags = tc.tags
-			err := ValidateComment(evt)
+			err := ValidateCommentScope(evt)
 			if err == nil {
 				t.Fatalf("%s accepted", tc.name)
 			}
@@ -341,7 +341,7 @@ func TestValidateCommentMultipleParentTags(t *testing.T) {
 		{"k", "1111"},
 		{"p", nip22Pubkey},
 	}
-	if err := ValidateComment(evt); err != nil {
+	if err := ValidateCommentScope(evt); err != nil {
 		t.Fatalf("multiple parent tags rejected: %v", err)
 	}
 }

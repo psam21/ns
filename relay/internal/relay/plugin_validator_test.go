@@ -320,7 +320,7 @@ func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
 			kind:    1111,
 			content: "comment without a root scope",
 			tags:    nostr.Tags{{"e", "3affff80f8cf432829040a1a294c25b628aa8e56c2ad9ab0701024425d0ec7e0"}, {"k", "1"}, {"p", warnFirstTestPubkey}},
-			check:   func(e nostr.Event) error { return nips.ValidateComment(&e) },
+			check:   func(e nostr.Event) error { return nips.ValidateCommentScope(&e) },
 		},
 	}
 
@@ -353,5 +353,50 @@ func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
 				t.Errorf("warn-first validator rejected the event: %s", reason)
 			}
 		})
+	}
+}
+
+// TestWarnFirstDoesNotRelaxEnforcedChecks is the other half of the NIP-22
+// rollout: warnThen must cover only the NEW scope rules, not the checks that
+// were already rejecting.
+//
+// The first attempt wrapped the whole of ValidateComment in warnThen, which made
+// an empty comment acceptable -- a guard clients rely on, silently dropped by a
+// change that was only meant to relax the root/parent case rules. This test
+// fails against that version.
+func TestWarnFirstDoesNotRelaxEnforcedChecks(t *testing.T) {
+	cfg := &config.Config{
+		Relay: config.RelayConfig{
+			MinPowDifficulty: 0,
+			ThrottlingConfig: config.ThrottlingConfig{MaxContentLen: 64000},
+		},
+	}
+	validator := NewPluginValidator(cfg, nil)
+
+	// A comment that satisfies every scope rule but has no content.
+	event := nostr.Event{
+		Kind:      1111,
+		CreatedAt: nostr.Now(),
+		PubKey:    warnFirstTestPubkey,
+		Content:   "",
+		Tags: nostr.Tags{
+			{"E", "3affff80f8cf432829040a1a294c25b628aa8e56c2ad9ab0701024425d0ec7e0"},
+			{"K", "1"},
+			{"P", warnFirstTestPubkey},
+			{"e", "3affff80f8cf432829040a1a294c25b628aa8e56c2ad9ab0701024425d0ec7e0"},
+			{"k", "1"},
+			{"p", warnFirstTestPubkey},
+		},
+	}
+	if err := event.Sign(nostr.GeneratePrivateKey()); err != nil {
+		t.Fatalf("sign test event: %v", err)
+	}
+
+	valid, reason := validator.ValidateEvent(context.Background(), event)
+	if valid {
+		t.Fatal("empty comment accepted: warnThen is covering an enforced check")
+	}
+	if !strings.Contains(reason, "content") {
+		t.Fatalf("unexpected rejection reason: %s", reason)
 	}
 }

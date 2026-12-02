@@ -721,16 +721,25 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 				return nips.ValidateCommunityPost(event)
 			}
 		}
-		// Fallback to regular comment validation
+		// Fallback to regular comment validation.
 		//
-		// Warn-first: NIP-22's uppercase-root rule is not enforced yet. Measured
-		// on production, 425 of 9,537 comments (4.5%) violate at least one of the
-		// root/parent case rules -- 388 with no `P` author tag, 79 with no `K`,
+		// The two halves are deliberately separate. ValidateComment is the
+		// pre-existing enforced subset (kind and non-empty content) and still
+		// rejects. ValidateCommentScope is the new root/parent case rule set and
+		// is warn-first: measured on production, 425 of 9,537 comments (4.5%)
+		// violate at least one -- 388 with no `P` author tag, 79 with no `K`,
 		// 19 with no `p`, 9 with no root scope at all. Rejecting those on deploy
-		// would break a working comment path for a rule clients do not yet emit
-		// consistently, so every violation is counted and logged instead. Flip
-		// `warnThen` to a plain `return` once the counter has been observed flat.
-		return warnThen("NIP-22", nips.ValidateComment(event))
+		// would orphan comments that clients are publishing today, so each
+		// violation is counted and logged instead. Flip to a plain `return` once
+		// nostr_relay_validation_warnings_total{nip="NIP-22"} is observed flat.
+		//
+		// Wrapping ValidateComment itself in warnThen was the first attempt and
+		// was wrong: it made an empty comment acceptable, silently dropping a
+		// guard that was never part of the relaxed rule set.
+		if err := nips.ValidateComment(event); err != nil {
+			return err
+		}
+		return warnThen("NIP-22", nips.ValidateCommentScope(event))
 	case 4550:
 		return nips.ValidateApprovalEvent(event)
 	// NIP-47 Nostr Wallet Connect validation (request/response only - info handled above)
