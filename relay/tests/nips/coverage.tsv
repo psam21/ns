@@ -54,6 +54,7 @@ NIP-67	relay-control	contract	registry-contract	EOSE completeness hints
 NIP-69	relay-event	contract	registry-contract	Peer-to-peer order events
 NIP-70	relay-control	contract	registry-contract	Protected events
 NIP-71	relay-event	integration	test_nip64_66_71_75.sh	Video events; imeta required in warn-first
+NIP-73	relay-event	integration	test_nip73.sh	External content i/k pairs in warn-first
 NIP-75	relay-event	integration	test_nip64_66_71_75.sh	Zap goals; amount and relays required in warn-first
 NIP-77	relay-control	contract	registry-contract	Negentropy synchronization
 NIP-78	relay-event	integration	test_nip78.sh	Application-specific data

@@ -289,6 +289,12 @@ func TestWarnFirstValidatorsDoNotReject(t *testing.T) {
 			tags:  nostr.Tags{{"i", "GitHub:semisol", "proof"}},
 			check: nips.ValidateExternalIdentity,
 		},
+		{
+			name:  "NIP-73 isbn with hyphens",
+			kind:  1,
+			tags:  nostr.Tags{{"i", "isbn:978-0-7653-8203-0"}, {"k", "isbn"}},
+			check: nips.ValidateExternalContentTags,
+		},
 	}
 
 	for _, tt := range tests {

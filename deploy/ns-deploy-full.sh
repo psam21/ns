@@ -1067,14 +1067,14 @@ log_info "=== Step 9: Verifying deployment ==="
 log_info "Checking relay NIP-11 endpoint..."
 NIP11_BRANDING_STATUS="UNKNOWN"
 
-# Fetch the COMPLETE NIP-11 response (the 77-entry registry exceeds 500
+# Fetch the COMPLETE NIP-11 response (the 78-entry registry exceeds 500
 # bytes, so we must not truncate before piping to jq). Relay startup can take
 # several seconds after systemd reports the unit active, so use bounded retry.
 NIP11_RESPONSE=""
 for attempt in {1..12}; do
     NIP11_RESPONSE=$(ssh -i "$AWS_KEY" "$AWS_HOST" \
         "curl --silent --max-time 10 -H 'Accept: application/nostr+json' http://localhost:8080/" 2>/dev/null || true)
-    if printf '%s' "$NIP11_RESPONSE" | jq -e '.supported_nips | length == 77' >/dev/null 2>&1; then
+    if printf '%s' "$NIP11_RESPONSE" | jq -e '.supported_nips | length == 78' >/dev/null 2>&1; then
         log_info "Relay NIP-11 endpoint responding (attempt $attempt)"
         break
     fi
@@ -1082,7 +1082,7 @@ for attempt in {1..12}; do
     sleep 5
 done
 
-if ! printf '%s' "$NIP11_RESPONSE" | jq -e '.supported_nips | length == 77' >/dev/null 2>&1; then
+if ! printf '%s' "$NIP11_RESPONSE" | jq -e '.supported_nips | length == 78' >/dev/null 2>&1; then
     log_error "Relay NIP-11 endpoint did not become ready after 60 seconds"
 else
     # Verify key fields in NIP-11 response
@@ -1098,13 +1098,13 @@ else
         log_info "Relay NIP-11 response has 'name' field"
     fi
 
-    # Check supported NIPs count - require exactly 77 entries.
-    if echo "$NIP11_RESPONSE" | jq -e '.supported_nips | length == 77' >/dev/null 2>&1; then
+    # Check supported NIPs count - require exactly 78 entries.
+    if echo "$NIP11_RESPONSE" | jq -e '.supported_nips | length == 78' >/dev/null 2>&1; then
         NIPS_COUNT=$(echo "$NIP11_RESPONSE" | jq '.supported_nips | length')
-        log_info "Relay NIP-11 registry has exactly 77 supported NIPs"
+        log_info "Relay NIP-11 registry has exactly 78 supported NIPs"
     else
         NIPS_COUNT=$(echo "$NIP11_RESPONSE" | jq '.supported_nips | length' 2>/dev/null || echo "unknown")
-        log_error "Relay NIP-11 registry does not have exactly 77 supported NIPs (found: $NIPS_COUNT)"
+        log_error "Relay NIP-11 registry does not have exactly 78 supported NIPs (found: $NIPS_COUNT)"
     fi
 fi
 

@@ -520,7 +520,10 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 		if err := nips.ValidateNIP27References(event); err != nil {
 			return err
 		}
-		return nips.ValidateLongFormContent(event)
+		if err := nips.ValidateLongFormContent(event); err != nil {
+			return err
+		}
+		return warnThen("NIP-73", nips.ValidateExternalContentTags(*event))
 	case 15128, 35128, 5128:
 		// NIP-5A: Static Websites (nsites) - validate site manifest events
 		return nips.ValidateNIP5AEvent(event)
@@ -574,6 +577,10 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 		}
 		// NIP-92: Media Attachments (imeta) - validate imeta tags
 		if err := nips.ValidateNIP92Event(event); err != nil {
+			return err
+		}
+		// NIP-73: External Content IDs on standalone `i`/`k` pairs.
+		if err := warnThen("NIP-73", nips.ValidateExternalContentTags(*event)); err != nil {
 			return err
 		}
 		return warnIfEmojiInvalid(event)

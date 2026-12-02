@@ -51,7 +51,7 @@ Nostr clients (desktop, web, and mobile)
 
 ## Supported NIPs
 
-The relay advertises **77 supported NIP identifiers** through NIP-11 and the dashboard. The canonical source is [`relay/internal/constants/relay_metadata.go`](relay/internal/constants/relay_metadata.go); the dashboard renders the complete registry in a searchable, internally scrollable panel.
+The relay advertises **78 supported NIP identifiers** through NIP-11 and the dashboard. The canonical source is [`relay/internal/constants/relay_metadata.go`](relay/internal/constants/relay_metadata.go); the dashboard renders the complete registry in a searchable, internally scrollable panel.
 
 An advertised NIP is a protocol-surface declaration, not a claim that every part of the specification is enforced by a dedicated validator. Relay behavior is implemented across the connection, filter, validation, storage, and web packages. The integration test inventory is documented in [`relay/tests/nips/README.md`](relay/tests/nips/README.md), and the full registry, coverage matrix, and per-area implementation notes live in [`.github/copilot-instructions.md`](.github/copilot-instructions.md).
 
@@ -70,7 +70,7 @@ RELAY_URL=ws://localhost:8080 HTTP_URL=http://localhost:8080 \
   ./tests/nips/run_coverage.sh --live
 ```
 
-The matrix contains one row for every advertised identifier and marks whether the evidence is a relay integration test, registry-contract coverage, client/ecosystem review, or Blossom/service review. This is the honest way to cover all 77 NIPs: client-only specifications and external media protocols cannot be meaningfully validated by pretending they are relay event tests.
+The matrix contains one row for every advertised identifier and marks whether the evidence is a relay integration test, registry-contract coverage, client/ecosystem review, or Blossom/service review. This is the honest way to cover all 78 NIPs: client-only specifications and external media protocols cannot be meaningfully validated by pretending they are relay event tests.
 
 ## Blossom media service
 
@@ -173,7 +173,7 @@ HTTP_URL=http://localhost:8080 \
 RELAY_URL=ws://localhost:8080 ./tests/nips/test_nip01.sh
 ```
 
-The runner stops using the old hard-coded public endpoints, passes a shared `RELAY_URL` and `HTTP_URL` to each script, reports pass/fail totals, and exits non-zero if any script fails. For all 77 advertised identifiers, run `./tests/nips/run_coverage.sh --static`; use `--live` only against an isolated or authorized relay. See [`relay/tests/nips/README.md`](relay/tests/nips/README.md) and [`relay/tests/nips/coverage.tsv`](relay/tests/nips/coverage.tsv) for the complete matrix.
+The runner stops using the old hard-coded public endpoints, passes a shared `RELAY_URL` and `HTTP_URL` to each script, reports pass/fail totals, and exits non-zero if any script fails. For all 78 advertised identifiers, run `./tests/nips/run_coverage.sh --static`; use `--live` only against an isolated or authorized relay. See [`relay/tests/nips/README.md`](relay/tests/nips/README.md) and [`relay/tests/nips/coverage.tsv`](relay/tests/nips/coverage.tsv) for the complete matrix.
 
 ## Production deployment
 

@@ -89,8 +89,8 @@ func TestNIPCoverageMatrixMatchesAdvertisedRegistry(t *testing.T) {
 		t.Fatalf("read coverage matrix: %v", err)
 	}
 
-	if len(matrixIDs) != 77 {
-		t.Fatalf("coverage matrix contains %d rows, want 77", len(matrixIDs))
+	if len(matrixIDs) != 78 {
+		t.Fatalf("coverage matrix contains %d rows, want 78", len(matrixIDs))
 	}
 	sort.Strings(advertised)
 	sort.Strings(matrixIDs)

@@ -80,6 +80,7 @@ var DefaultSupportedNIPs = []interface{}{
 	69,   // NIP-69: Peer-to-peer Order Events
 	70,   // NIP-70: Protected Events
 	71,   // NIP-71: Video Events
+	73,   // NIP-73: External Content IDs
 	75,   // NIP-75: Zap Goals
 	77,   // NIP-77: Negentropy Syncing
 	78,   // NIP-78: Application-specific data
