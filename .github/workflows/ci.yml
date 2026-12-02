@@ -89,6 +89,52 @@ jobs:
           path: relay/coverage.out
           if-no-files-found: error
 
+  tldr-postgres:
+    name: TLDR PostgreSQL 16 admission
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: relay
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: relay/go.mod
+          cache: true
+      - name: Verify build and isolated durable admission
+        env:
+          TLDR_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres?sslmode=disable
+        run: |
+          set -euo pipefail
+          mkdir -p ../temp
+          go vet -tags=integration ./... 2>&1 | tee ../temp/tldr-vet.log
+          go build ./... 2>&1 | tee ../temp/tldr-build.log
+          go test -race -tags=integration -coverpkg=./internal/relay,./internal/storage \
+            -coverprofile=../temp/tldr-coverage.out \
+            ./internal/relay ./internal/storage -count=1 2>&1 | tee ../temp/tldr-postgres.log
+      - name: Upload admission evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tldr-postgres-evidence
+          path: temp/tldr-*
+          if-no-files-found: error
+
   blossom:
     name: Blossom tests and build
     runs-on: ubuntu-latest

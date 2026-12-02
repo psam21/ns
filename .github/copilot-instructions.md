@@ -102,6 +102,51 @@ node --check web/static/script.js
 ./web/static/test/run_dashboard_e2e.sh   # dashboard E2E suite (issue #131)
 ```
 
+### TLDR Town admission draft (ref psam21/tldr-town#10)
+
+This branch is not release-ready and does not authorize deployment. Kinds
+2104 and TLDR-thread 1111 use signature, text and exact tag checks, followed
+by synchronous PostgreSQL admission. Other NIP-22 comments retain the general
+relay path. Referenced admitted events and tombstones determine TLDR scope;
+false `K`/`k` claims cannot bypass it. Admission also checks parent visibility,
+ownership and reply policy, rechecking persisted parent state transactionally.
+
+The durable path requires synchronous PostgreSQL commit before `OK true`;
+queue insertion and Bloom membership are not evidence. One bounded three-second
+write is followed, on uncertain failure, by at most one one-second database
+confirmation. Nonblocking notification does not delay ACK. Local integration
+tests observe the real handler blocked inside PostgreSQL before checking the
+WebSocket ACK and independently reading committed rows.
+
+Startup adds nullable `events.admitted_at` and owner-scoped `event_deletions`.
+Historical events/deletion references retain unknown admission time; migration
+never backdates credit. New admissions use PostgreSQL `clock_timestamp()` at
+insert, after lock acquisition. Deletion atomically preserves that timestamp
+in a tombstone, removes the owned target and stores the signed request.
+Deleting a deletion request cannot remove the target's tombstone. Startup
+backfill is idempotent; its production-scale cost has not been measured.
+
+Run isolated tests with `TLDR_TEST_DATABASE_URL` pointing only to a task-owned
+local PostgreSQL instance; tests create and clean individual schemas, not the
+database. Missing/nonlocal URLs fail rather than skip:
+
+```bash
+set -euo pipefail
+mkdir -p ../temp
+go test -race -tags=integration ./internal/relay ./internal/storage -count=1 \
+  2>&1 | tee ../temp/tldr-postgres.log
+```
+
+CI adds PostgreSQL 16 coverage. Keep the canonical signed/invalid-vector
+snapshot aligned with TLDR Town's `protocol/vectors/tldr-event-vectors.json`.
+Passing those vectors is not complete Unicode/text parity: diagnostic probes
+found that the TypeScript validator accepts `object.method` and 210 Devanagari
+conjuncts while Go rejects them, and TypeScript rejects the Cyrillic domain
+`пример.рф` while Go accepts it. The draft's ASCII link regex and Unicode
+grapheme version must be reconciled with the client before F04 can close or
+this branch can merge/deploy. Neither implementation currently recognizes
+every international domain; a shared bounded corpus/policy is required.
+
 The `gofmt` check is a CI gate (`fmt` job). 25 Go files had drifted out of
 compliance invisibly, which means a real formatting error in a new change
 cannot be told apart from existing noise.

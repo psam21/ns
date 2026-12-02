@@ -72,6 +72,7 @@ func NewPluginValidator(cfg *config.Config, database *storage.DB) *PluginValidat
 			30023: true, 30024: true, // NIP-23: Long-form Content + Drafts
 			31989: true, 31990: true, // NIP-89: App Handlers
 			1111: true, // NIP-22: Comment
+			2104: true, // TLDR standalone thought
 			// NIP-C7 Chats (kind 9), NIP-7D Threads (kind 11), NIP-A4 Public Messages (kind 24)
 			// NIP-68 Picture-first (kind 20), NIP-71 Video (kind 21), NIP-62 Vanish (kind 62)
 			// NIP-32 Labeling (kind 1985)
@@ -444,12 +445,18 @@ func (pv *PluginValidator) ValidateEvent(ctx context.Context, event nostr.Event)
 		}
 	}
 
+	if event.Kind == tldrThoughtKind || isTldrReply(event) {
+		if _, err := validateTldrEvent(event); err != nil {
+			return false, err.Error()
+		}
+	}
+
 	// Special handling for deletion events (kind 5)
 	if event.Kind == 5 {
 		// Validate deletion authorization
 		for _, tag := range event.Tags {
 			if len(tag) >= 2 && tag[0] == "e" {
-				targetEvent, err := pv.db.GetEventByID(context.Background(), tag[1])
+				targetEvent, err := pv.db.GetEventByID(ctx, tag[1])
 				if err == nil && targetEvent.ID != "" && targetEvent.PubKey != event.PubKey {
 					logger.Warn("Unauthorized deletion attempt blocked",
 						zap.String("deletion_event_id", event.ID),
@@ -920,9 +927,69 @@ func (pv *PluginValidator) ValidateAndProcessEvent(ctx context.Context, event no
 	dbCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	// Direct database check for duplicates with retry
+	// Verify event ID matches content (prevents ID spoofing)
+	computedID := event.GetID()
+	if computedID != event.ID {
+		return false, "invalid: event ID does not match content", nil
+	}
+
+	// Verify signature (important for security)
+	valid, err := event.CheckSignature()
+	if err != nil || !valid {
+		return false, "invalid: signature verification failed", nil
+	}
+
+	tldrEvent := event.Kind == tldrThoughtKind || isTldrReply(event)
+	if event.Kind == tldrReplyKind && !tldrEvent {
+		for _, tag := range event.Tags {
+			if len(tag) < 2 || (tag[0] != "E" && tag[0] != "e") {
+				continue
+			}
+			admitted, err := pv.db.IsTldrReference(dbCtx, tag[1])
+			if err != nil {
+				return false, "error checking comment scope", err
+			}
+			if admitted {
+				// Signed kind tags are claims, not evidence about the referenced row.
+				return false, "TLDR replies must declare kind-2104 root and parent scope", nil
+			}
+		}
+	}
+	if tldrEvent {
+		if valid, reason := pv.ValidateEvent(dbCtx, event); !valid {
+			return false, reason, nil
+		}
+		if event.Kind == tldrReplyKind {
+			reply, err := validateTldrEvent(event)
+			if err != nil {
+				return false, err.Error(), nil
+			}
+			parent, admitted, err := pv.db.GetAdmittedTldrThought(dbCtx, reply.id)
+			if err != nil {
+				return false, "error checking TLDR reply target", err
+			}
+			if !admitted || !strings.EqualFold(parent.PubKey, reply.author) {
+				return false, "TLDR reply target is not an accepted thought", nil
+			}
+			pv.mu.RLock()
+			authorBanned := pv.blacklist[strings.ToLower(parent.PubKey)]
+			pv.mu.RUnlock()
+			mgmtState.mu.RLock()
+			parentBanned := mgmtState.bannedEvents[strings.ToLower(parent.ID)]
+			mgmtState.mu.RUnlock()
+			if authorBanned || parentBanned {
+				return false, "TLDR reply target is not visible", nil
+			}
+			for _, tag := range parent.Tags {
+				if len(tag) == 2 && tag[0] == "replies" && tag[1] == "disabled" {
+					return false, "replies are disabled for this thought", nil
+				}
+			}
+		}
+	}
+
+	// Verify event integrity before treating a persisted ID as a duplicate.
 	var exists bool
-	var err error
 	for i := 0; i < 3; i++ {
 		exists, err = pv.db.EventExists(dbCtx, event.ID)
 		if err == nil {
@@ -934,22 +1001,18 @@ func (pv *PluginValidator) ValidateAndProcessEvent(ctx context.Context, event no
 		}
 		return false, "error checking event existence", fmt.Errorf("database error after retries: %w", err)
 	}
-
 	if exists {
+		if tldrEvent {
+			admitted, err := pv.db.IsTldrEventAdmitted(dbCtx, event.ID)
+			if err != nil {
+				return false, "error confirming duplicate admission", err
+			}
+			if !admitted {
+				return false, "event exists without confirmed TLDR admission", nil
+			}
+		}
 		metrics.DuplicateEvents.Inc()
 		return true, "duplicate: event already exists", nil
-	}
-
-	// Verify event ID matches content (prevents ID spoofing)
-	computedID := event.GetID()
-	if computedID != event.ID {
-		return false, "invalid: event ID does not match content", nil
-	}
-
-	// Verify signature (important for security)
-	valid, err := event.CheckSignature()
-	if err != nil || !valid {
-		return false, "invalid: signature verification failed", nil
 	}
 
 	// Perform base validation
