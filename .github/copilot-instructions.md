@@ -23,7 +23,7 @@ The public brand is **relay.epochshield.com**. The codebase originated from upst
 | GitHub repository | `https://github.com/psam21/ns.git` |
 | Primary branch | `main` |
 | Relay Go version | Go 1.26.10, as declared in `relay/go.mod` |
-| Go module path | `github.com/Shugur-Network/relay` — **compatibility-sensitive, do not mass-replace** |
+| Go module path | `github.com/psam21/ns/relay` — moved off `Shugur-Network` in #170; the old path fails loudly |
 | Relay service path | `/opt/relay/relay-arm64` |
 | Relay configuration | `/opt/relay/config.yaml` |
 | Relay web templates | `/opt/relay/web/templates/` |
@@ -708,9 +708,10 @@ through to the operation it is meant to bound:
    `nip28`, `nip33`, `nip72`, `nostr_web`, `time_capsules` test NIPs the relay
    does not advertise. They should be brought up to date with current behaviour
    or deleted. Until then they are correctly skipped and correctly reported.
-6. **Removing the `github.com/Shugur-Network/*` dependency is scheduled** for
-   2027-03-01 (issues #109/#118), tracked by milestone "Go module-path
-   migration" and master issue #167.
+6. **Removing the `github.com/Shugur-Network/*` dependency is substantially
+   complete** (issues #109/#118), tracked by milestone "Go module-path
+   migration" and master issue #167. The original target date was 2027-03-01;
+   the work landed early.
 
    It is **five dependency classes, not one** — the module path is only the
    largest:
@@ -723,29 +724,23 @@ through to the operation it is meant to bound:
    | Caddy hostname `shu02.shugur.net` | 1 file | #175 |
    | Residue sweep | audit | #176 |
 
-   Sequencing: #168 target path → #169 `go-import` metadata → #170 atomic
-   rewrite → #171 clean-clone check → #172 release note. #173/#174/#175 are
-   independent; #176 closes the milestone.
+   **Status: the module path, container images, issue template and Caddy
+   hostname are all migrated** (#170 `affe05f`, #173/#174/#175 `b365e63`).
+   Verified from a clean clone with an empty module cache (#171): build, vet,
+   gofmt, tests, coverage, dashboard E2E and the deploy-script test all pass;
+   the old path fails with `not a known dependency`; CI is green. Only #176
+   (the residue sweep) remains.
 
-   Partial changes are prohibited on the Go path: a mixed old/new import tree
-   does not compile, so the rewrite is one commit. The container images are the
-   class most likely to be missed, because they are a **runtime** pull that
-   breaks deployments regardless of what the imports say.
+   The vanity option (#169) was closed as **not applicable**: #168 chose
+   `github.com/psam21/ns/relay` because `relay.epochshield.com` serves no
+   `go-import` tag and its Vercel SPA returns 200 for every path, so there is
+   nothing to attach one to without new infrastructure outside this repo.
 
-   Two prerequisites verified 2026-12-02, so they need not be re-checked:
+   Partial changes were prohibited on the Go path: a mixed old/new import tree
+   does not compile, so the rewrite was one commit. The container images were
+   the class most likely to be missed, being a **runtime** pull that breaks
+   deployments regardless of what the imports say.
 
-   - **Nothing technically blocks the change.** `github.com/Shugur-Network/relay`
-     appears only as the `module` directive in `relay/go.mod`; no `require` or
-     `replace` references it, and it resolves on `proxy.golang.org` (HTTP 200).
-     Neither CI nor the deploy script depends on the path.
-   - **A vanity target is not usable yet.** `relay.epochshield.com` serves no
-     `<meta name="go-import">` tag, so a vanity path needs that tag plus a
-     `?go-get=1` handler before any import can point at it. Copy the shape from
-     a working example: `<meta name="go-import" content="HOST/PATH git REPO">`.
-
-   `shugur.com` is registered via Hostinger (created 2024-05-23, expires
-   2028-05-23). Whether the operator controls it is unconfirmed; if so, the
-   current path is stable and the deferral is low-risk.
 7. **`SHUGUR_*` fallback removal is complete** (#111). All four gate conditions
    were met and the aliases are gone; a legacy name is now ignored rather than
    honoured. Recorded here so it is not re-litigated.
@@ -760,16 +755,14 @@ through to the operation it is meant to bound:
 `github.com/Shugur-Network/relay` and the branding guard in
 `relay/cmd/root_test.go` are **retained by policy**.
 
-Measured 2026-12-02: **85 files** match `shugur` in GitHub code search (86
-locally -- `relay/.gitignore` is excluded from search), carrying **251**
-occurrences. Of those, **135 are Go import lines across 63 files**; the module
-path alone accounts for more than half of every occurrence, which is why the
-count has *grown* (126/57 at the 2026-09-03 audit) rather than shrunk: new
-files were added, and every one of them imports the module path.
+Measured 2026-12-02, before the migration: **85 files** matched `shugur` in
+GitHub code search, carrying **251** occurrences, of which **135 were Go import
+lines across 63 files**.
 
-**Do not read a rising count as a regression.** It is the expected consequence
-of adding code under a retained module path. The number to watch is the
-non-import remainder, which is what the reference-class table below governs.
+**The module path has since moved** to `github.com/psam21/ns/relay` (#170), so
+the Go import class is now **zero**. The remaining occurrences are the
+deliberate residue listed at the end of this section. Re-measure before quoting
+a number; do not carry the pre-migration figures forward.
 
 Four references were replaced in the 2026-09-03 audit: two workflow repo guards
 (`Shugur-Network/relay` → `psam21/ns`), one stale-bot message, and one comment
@@ -781,8 +774,8 @@ in `internal/application/node.go`. Reference classes and their treatment:
 | Active defaults | Replace with `relay.epochshield.com`; validate NIP-11 output |
 | Configuration keys | Canonical `NOSTR_*` only; `SHUGUR_*` aliases removed under #111 after the deprecation gate |
 | Database identifiers | Preserve current production names; new names only for fresh installs or a planned migration |
-| Container/image references | Replace only when a verified `psam21/ns` image exists; otherwise make local-build explicit and pin digests |
-| Go module/import path | Separate final phase; atomic, coordinated release |
+| Container/image references | **Migrated**: Compose builds locally, installers use `ghcr.io/psam21/ns` (#173) |
+| Go module/import path | **Migrated** to `github.com/psam21/ns/relay` (#170); old path fails loudly |
 | Tests and fixtures | Update assertions to canonical names while preserving legacy-alias compatibility tests |
 | Documentation | Update after behaviour and aliases settle |
 
@@ -792,8 +785,9 @@ deliberate, documented and time-bounded; database identifiers and storage paths
 are preserved absent a dedicated migration.
 
 Completion status: public branding, active defaults, database identifiers,
-container references, tests/fixtures, documentation and configuration keys are
-**complete**; module path deferred to 2027-03-01.
+container references, tests/fixtures, documentation, configuration keys and the
+Go module path are **complete**. Only the residue sweep (#176) remains, and the
+residue it will confirm is listed at the end of this section.
 
 The four replaced references were: `docker-security-scan.yml` and
 `merge-queue.yml` repo guards (`Shugur-Network/relay` → `psam21/ns`), the
@@ -986,5 +980,5 @@ complete connection URLs.
 - **An audit's headline percentage can be stale by the time you read it.** NIP-22 was filed as "9,524 of 9,524 comments (100%) have no uppercase root tag". Measured at implementation time: 9,112 of 9,537 (95.5%) already complied, and the real violations were 425 events (4.5%). The proposed fix was still right, but the justification was not, and "100%" would have been quoted into the commit message. **Re-measure every number in an audit before repeating it; the population moves.**
 - **A pnpm `overrides` entry is a RANGE, not a pin, and Dependabot reads it.** Bumping the lockfile to a patched version does not clear an alert if the override still permits the vulnerable range: `minimatch: ^11.0.1` allows any 11.x, so the next resolution can land back inside `>= 11.0.0, <= 11.0.6`. Tighten the override itself (`^11.0.7`) and regenerate the lockfile. **When a bump "fixes" an advisory but the alert stays open, check the range that authorised the old version, not just the resolved one.**
 - **A Dependabot alert can stay open after the fix, and the API to clear it is dismissal.** GitHub re-scans on its own schedule; `updated_at == created_at` on an alert whose manifest is already patched is the signature of a stale scan, not a live exposure. Confirm by reading the manifest on `origin/main` and comparing the resolved version against `vulnerable_version_range`. To clear it, `gh api graphql` with `dismissRepositoryVulnerabilityAlert` — the enum is `NOT_USED`, `INACCURATE`, `TOLERABLE_RISK`, `NO_BANDWIDTH`, `FIX_STARTED` (not `NOT_USED_IN_PRODUCTION`), and the node id comes from `repository.vulnerabilityAlerts`. **Verify staleness against the remote manifest before dismissing; a dismissal is a claim, and a wrong one hides a real alert.**
-- **A retained module path makes a branding-reference count grow, and that is not a regression.** The audit recorded "126 import references across 57 files" for `github.com/Shugur-Network/relay`; measured 2026-12-02 it is 135 across 63, and 85 files match `shugur` overall. Every new Go file imports the module path, so the total rises with every feature while the *policy* is unchanged. **Quote the non-import remainder when reporting branding progress, not the raw total** -- otherwise the number looks like drift and someone "fixes" it with a mass replace, which the module-path migration is explicitly reserved for.
+- **A retained module path makes a branding-reference count grow, and that is not a regression.** Before #170 the audit recorded "126 import references across 57 files" for `github.com/Shugur-Network/relay`; by 2026-12-02 it was 135 across 63, and 85 files matched `shugur` overall. Every new Go file imports the module path, so the total rose with every feature while the *policy* was unchanged. **Quote the non-import remainder when reporting branding progress, not the raw total** -- otherwise the number looks like drift and someone "fixes" it with a mass replace. The path has since moved to `github.com/psam21/ns/relay`, so that class is now zero; the same caution applies to whatever residue remains.
 - **Do not filter the output that is the evidence.** Piping a deploy through `grep -E "ACTIVE|PASS"` or a test run through `tail -5` reduces a 200-line verification to a 6-line summary, and the operator cannot tell a clean run from a truncated one. Stream with `tee` to a gitignored `.tmp/` and let all of it print. `head`/`tail`/`timeout` are for inspecting a file you already know the shape of, never for the run whose result you are reporting. **If the output is too large to show, say so and give the path — do not silently truncate.**

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING: the Go module path is now `github.com/psam21/ns/relay`** (#170).
+  It was `github.com/Shugur-Network/relay`. Every internal import changed, so
+  any downstream consumer importing this relay as a library must update its
+  imports and run `go mod tidy`.
+
+  There is no compatibility shim. Go has no import aliasing, and a `replace`
+  directive is the consumer's call, not ours. The old path is simply gone: it
+  fails with `module github.com/Shugur-Network/relay: not a known dependency`
+  rather than silently resolving, so a stale reference is loud.
+
+  This is the last structural dependency on the upstream `Shugur-Network`
+  organisation. The container images (#173), issue-template links (#174) and
+  Caddy hostname (#175) moved in the same milestone.
+
 ### Removed
 
 - **`SHUGUR_*` environment variable aliases** (#111). `NOSTR_*` is now the only
