@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -252,8 +251,8 @@ func SetVersion(v string) {
 }
 
 // legacyConfigEnvAliases maps the flat environment names used by existing
-// installers to their current nested configuration keys. The NOSTR_* name is
-// canonical; SHUGUR_* remains a compatibility alias during migration.
+// installers to their current nested configuration keys. These are the NOSTR_*
+// flat forms; the nested NOSTR_* full-path names are bound separately.
 var legacyConfigEnvAliases = map[string]string{
 	"WS_ADDR":                  "relay.ws_addr",
 	"METRICS_ENABLED":          "metrics.enabled",
@@ -295,35 +294,21 @@ var legacyConfigEnvAliases = map[string]string{
 	"CAPSULES_MAX_WITNESSES":   "capsules.max_witnesses",
 }
 
-// bindEnvironmentNames registers canonical full-path names first, followed by
-// the corresponding legacy full-path and flat names. Viper checks bound names
-// in order, so NOSTR_* wins when both generations are present.
+// bindEnvironmentNames registers the canonical NOSTR_* full-path names, plus the
+// flat installer-era aliases.
+//
+// The SHUGUR_* compatibility names were removed in #111 after the deprecation
+// gate was satisfied: production ran canonical-only, a legacy-only restart was
+// verified to still work and to emit the deprecation warning, and the aliases
+// had been announced since 2026-08-28. Re-adding a fallback here re-opens that
+// migration window, so it is deliberately gone rather than commented out.
 func bindEnvironmentNames(v *viper.Viper) {
 	for _, key := range v.AllKeys() {
 		suffix := strings.ToUpper(strings.ReplaceAll(key, ".", "_"))
-		_ = v.BindEnv(key, "NOSTR_"+suffix, "SHUGUR_"+suffix)
+		_ = v.BindEnv(key, "NOSTR_"+suffix)
 	}
 	for suffix, key := range legacyConfigEnvAliases {
-		_ = v.BindEnv(key, "NOSTR_"+suffix, "SHUGUR_"+suffix)
-	}
-}
-
-// warnOnLegacyEnvironment reports only variable names, never their values.
-func warnOnLegacyEnvironment(log *zap.Logger) {
-	if log == nil {
-		return
-	}
-	for _, entry := range os.Environ() {
-		name, _, ok := strings.Cut(entry, "=")
-		if ok && strings.HasPrefix(name, "SHUGUR_") {
-			canonical := "NOSTR_" + strings.TrimPrefix(name, "SHUGUR_")
-			if _, present := os.LookupEnv(canonical); !present {
-				log.Warn("legacy configuration environment variable in use; migrate to canonical name",
-					zap.String("variable", name),
-					zap.String("replacement", canonical),
-				)
-			}
-		}
+		_ = v.BindEnv(key, "NOSTR_"+suffix)
 	}
 }
 
@@ -365,7 +350,6 @@ func Load(path string, log *zap.Logger) (*Config, error) {
 	// 3. Bind canonical and compatibility environment names after defaults and
 	// config files are known, then warn without exposing any secret values.
 	bindEnvironmentNames(v)
-	warnOnLegacyEnvironment(log)
 
 	var cfg Config
 	if err := v.UnmarshalExact(&cfg); err != nil { // ← use Exact

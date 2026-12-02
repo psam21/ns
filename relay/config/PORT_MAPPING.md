@@ -83,7 +83,14 @@ All ports are carefully assigned to avoid conflicts:
 
 ## Environment Variables
 
-You can override ports using the canonical `NOSTR_*` environment variables. The relay also accepts the older `SHUGUR_*` names during the migration window; when both names are set, the `NOSTR_*` value wins. The aliases are resolved by the configuration loader and the legacy variable names are reported as deprecated without logging their values.
+You can override ports using the `NOSTR_*` environment variables.
+
+The older `SHUGUR_*` names were accepted as a compatibility alias during a
+migration window that has now closed (#111). They are **no longer read**: a
+`SHUGUR_*` variable is ignored and the configuration falls back to its default.
+The window was closed only after production ran canonical-only, a legacy-only
+restart was verified to work while emitting a deprecation warning, and the
+aliases had been announced since 2026-08-28.
 
 ```bash
 # Development
@@ -100,14 +107,6 @@ export NOSTR_DB_PORT="5434"
 export NOSTR_WS_ADDR=":8080"
 export NOSTR_METRICS_PORT="8181"
 export NOSTR_DB_PORT="5432"
-```
-
-Equivalent legacy names remain temporarily supported:
-
-```text
-SHUGUR_WS_ADDR       -> NOSTR_WS_ADDR
-SHUGUR_METRICS_PORT  -> NOSTR_METRICS_PORT
-SHUGUR_DB_PORT       -> NOSTR_DB_PORT
 ```
 
 For nested settings, the canonical full-path form is also accepted. For example, `NOSTR_RELAY_THROTTLING_MAX_CONNECTIONS` maps to `relay.throttling.max_connections`, while `NOSTR_MAX_CONNECTIONS` remains supported for compatibility with existing installers.

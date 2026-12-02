@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **`SHUGUR_*` environment variable aliases** (#111). `NOSTR_*` is now the only
+  accepted form; a `SHUGUR_*` variable is ignored and configuration falls back
+  to its default. **This is a breaking change** for any deployment still setting
+  the legacy names -- migrate to the `NOSTR_*` equivalent before upgrading.
+
+  The aliases were announced 2026-08-28 and removed only after the full
+  deprecation gate was satisfied: production ran canonical-only, a canonical-only
+  deploy succeeded, a legacy-only restart was verified to work while emitting the
+  deprecation warning, and the announced window had elapsed.
+
+### Fixed
+
+- The legacy-environment deprecation warning was unreachable. `cmd/root.go`
+  passed a nil logger to `config.Load`, so the warning returned immediately and
+  production logged zero warnings across a restart that set
+  `SHUGUR_DATABASE_URL`. A real bootstrap logger is now passed, which also makes
+  the resolved version and log destination visible at startup.
+- The deployed binary now reports its version. The deploy built with a bare
+  `go build`, so the Makefile's `VERSION` never reached the linker and the relay
+  logged version `dev` indefinitely.
+
 ### Notes
 
 - This changelog was imported from the upstream `Shugur-Network/relay` project,

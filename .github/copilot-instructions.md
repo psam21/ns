@@ -56,20 +56,29 @@ operator's local configuration.
 
 ### Environment variables
 
-`NOSTR_*` is canonical; `SHUGUR_*` remains an intentional, documented
-compatibility fallback. Precedence is `NOSTR_*` over `SHUGUR_*`, and a
-deprecation warning is emitted without exposing values. Removal is gated on
-issue #111 and must not happen without a successful canonical-only deploy and
-an announced deprecation window.
+`NOSTR_*` is the only accepted form. The `SHUGUR_*` compatibility aliases were
+**removed** under #111 once the deprecation gate was satisfied:
 
-| Canonical | Fallback | Purpose | Source |
-|---|---|---|---|
-| `NOSTR_RELAY_NAME` | `SHUGUR_RELAY_NAME` | Relay display name | `/opt/relay/config.yaml` |
-| `NOSTR_RELAY_DESCRIPTION` | `SHUGUR_RELAY_DESCRIPTION` | Relay description | `/opt/relay/config.yaml` |
-| `NOSTR_RELAY_CONTACT` | `SHUGUR_RELAY_CONTACT` | Operator contact | `/opt/relay/config.yaml` |
-| `NOSTR_DATABASE_URL` | `SHUGUR_DATABASE_URL` | PostgreSQL connection | `/opt/relay/.env` |
-| `NOSTR_LISTEN_ADDR` | `SHUGUR_LISTEN_ADDR` | WebSocket listen address | `/opt/relay/config.yaml` |
-| `NOSTR_METRICS_ADDR` | `SHUGUR_METRICS_ADDR` | Metrics listen address | `/opt/relay/config.yaml` |
+1. Production ran canonical-only (`/opt/relay/.env` migrated from
+   `SHUGUR_DATABASE_URL` to `NOSTR_DATABASE_URL`, value verified unchanged).
+2. A canonical-only deploy succeeded and the relay served normally.
+3. A legacy-only restart was verified to still work *and* to emit the
+   deprecation warning -- which required fixing `cmd/root.go`, where a nil
+   logger made the warning unreachable dead code.
+4. The aliases had been announced since 2026-08-28, so the window had elapsed.
+
+A `SHUGUR_*` variable is now **ignored** and configuration falls back to its
+default. Re-adding a fallback re-opens a closed migration window; the negative
+tests in `config_env_test.go` fail if it comes back.
+
+| Canonical | Purpose | Source |
+|---|---|---|
+| `NOSTR_RELAY_NAME` | Relay display name | `/opt/relay/config.yaml` |
+| `NOSTR_RELAY_DESCRIPTION` | Relay description | `/opt/relay/config.yaml` |
+| `NOSTR_RELAY_CONTACT` | Operator contact | `/opt/relay/config.yaml` |
+| `NOSTR_DATABASE_URL` | PostgreSQL connection | `/opt/relay/.env` |
+| `NOSTR_LISTEN_ADDR` | WebSocket listen address | `/opt/relay/config.yaml` |
+| `NOSTR_METRICS_ADDR` | Metrics listen address | `/opt/relay/config.yaml` |
 
 Blossom: `BLOSSOM_ADMIN_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` live in
 `/opt/blossom/.env`; `BLOSSOM_ALLOW_GENERATED_PASSWORD` and
@@ -702,10 +711,9 @@ through to the operation it is meant to bound:
 6. **Go module-path migration is deferred** to 2027-03-01 (issues #109/#118).
    If approved then, the safe sequence is: inventory → vanity metadata → imports
    → clean-clone test → compatibility note. Partial changes are prohibited.
-7. **`SHUGUR_*` fallback removal is gated** on issue #111. Requires a successful
-   canonical-only deploy, an executed rollback test, and an announced
-   deprecation window. The fallbacks are a deliberate compatibility feature, not
-   unfinished cleanup.
+7. **`SHUGUR_*` fallback removal is complete** (#111). All four gate conditions
+   were met and the aliases are gone; a legacy name is now ignored rather than
+   honoured. Recorded here so it is not re-litigated.
 8. **Two unreferenced dashboard HTML files.** `relay/web/static/preview.html`
    and `relay/web/static/test-dashboard.html` are tracked but referenced
    nowhere — not by the Go handlers, the E2E suite, or any script. They predate
@@ -724,7 +732,7 @@ in `internal/application/node.go`. Reference classes and their treatment:
 |---|---|
 | Public branding | Replace with `relay.epochshield.com` or neutral relay wording |
 | Active defaults | Replace with `relay.epochshield.com`; validate NIP-11 output |
-| Configuration keys | Add canonical `NOSTR_*`, retain documented `SHUGUR_*` aliases with defined precedence and a value-free deprecation warning |
+| Configuration keys | Canonical `NOSTR_*` only; `SHUGUR_*` aliases removed under #111 after the deprecation gate |
 | Database identifiers | Preserve current production names; new names only for fresh installs or a planned migration |
 | Container/image references | Replace only when a verified `psam21/ns` image exists; otherwise make local-build explicit and pin digests |
 | Go module/import path | Separate final phase; atomic, coordinated release |
@@ -737,8 +745,8 @@ deliberate, documented and time-bounded; database identifiers and storage paths
 are preserved absent a dedicated migration.
 
 Completion status: public branding, active defaults, database identifiers,
-container references, tests/fixtures and documentation are **complete**;
-configuration keys await #111; module path deferred to 2027-03-01.
+container references, tests/fixtures, documentation and configuration keys are
+**complete**; module path deferred to 2027-03-01.
 
 The four replaced references were: `docker-security-scan.yml` and
 `merge-queue.yml` repo guards (`Shugur-Network/relay` → `psam21/ns`), the

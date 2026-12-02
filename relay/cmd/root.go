@@ -55,13 +55,11 @@ var rootCmd = &cobra.Command{
 
 		// Load configuration.
 		//
-		// A real logger is required here, not optional: config.Load uses it to
-		// report legacy SHUGUR_* variable names. Passing nil (as this did, with
-		// the comment "avoid sync issues") made warnOnLegacyEnvironment return
-		// immediately, so the deprecation warning was unreachable dead code --
-		// measured on production, zero warnings across a restart that set
-		// SHUGUR_DATABASE_URL. The warning is the whole point of a compatibility
-		// alias: without it an operator has no signal to migrate.
+		// A real logger is passed, not nil. config.Load logs the resolved
+		// version and the logger destination, and a nil logger silently
+		// suppressed both -- the previous code passed nil with the comment
+		// "avoid sync issues", so startup configuration was invisible and a
+		// mis-set logging.file produced no diagnostic at all.
 		//
 		// The logger is built from defaults at this stage; Load merges the file
 		// and environment afterwards, so a logging.* override in config.yaml is

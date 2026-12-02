@@ -364,11 +364,11 @@ export NOSTR_WS_ADDR=:8081
 export NOSTR_METRICS_PORT=8182
 ```
 
-`NOSTR_*` is canonical. The older `SHUGUR_*` names are still accepted as a
-documented compatibility fallback during the migration window; when both are set
-the `NOSTR_*` value wins and the legacy name is reported as deprecated without
-logging its value. See [`.github/copilot-instructions.md`](../.github/copilot-instructions.md)
-for the full mapping and the gate on removing the aliases.
+`NOSTR_*` is the only accepted form. The older `SHUGUR_*` names were a
+compatibility fallback during a migration window that has now closed (#111); they
+are ignored, and configuration falls back to its default. See
+[`.github/copilot-instructions.md`](../.github/copilot-instructions.md) for the
+full mapping.
 
 #### **Configuration Files**
 
