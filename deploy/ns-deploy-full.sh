@@ -171,7 +171,18 @@ log_info "Downloading Go modules..."
 go mod download 2>&1
 
 log_info "Building ARM64 binary from local sources at $RELAY_DIR..."
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o "$RELAY_DIR/bin/relay-arm64" ./cmd 2>&1
+
+# Stamp version metadata into the binary. Without -ldflags the Makefile's VERSION
+# never reaches the binary and the relay logs version "dev" forever, which makes
+# "which build is actually running?" unanswerable from the log -- the same
+# failure shape as a config field that validates but is never read.
+RELAY_VERSION=$(cat "$RELAY_DIR/VERSION" 2>/dev/null || echo "dev")
+RELAY_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+RELAY_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+log_info "Building relay ${RELAY_VERSION} (${RELAY_COMMIT})..."
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build \
+    -ldflags "-w -s -X main.version=${RELAY_VERSION} -X main.commit=${RELAY_COMMIT} -X main.date=${RELAY_DATE}" \
+    -o "$RELAY_DIR/bin/relay-arm64" ./cmd 2>&1
 
 log_info "Binary built successfully at $RELAY_DIR/bin/relay-arm64"
 echo ""
