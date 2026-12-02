@@ -18,7 +18,7 @@ func TestDefaultSupportedNIPsCanonicalRegistry(t *testing.T) {
 		"NIP-45", "NIP-46", "NIP-47", "NIP-48", "NIP-49", "NIP-50", "NIP-51", "NIP-52", "NIP-53", "NIP-5A",
 		"NIP-54", "NIP-56", "NIP-57", "NIP-58", "NIP-59", "NIP-60", "NIP-61", "NIP-62", "NIP-64", "NIP-65",
 		"NIP-66", "NIP-67", "NIP-69", "NIP-70", "NIP-71", "NIP-73", "NIP-75", "NIP-77", "NIP-78", "NIP-84", "NIP-85",
-		"NIP-86", "NIP-87", "NIP-88", "NIP-89", "NIP-92", "NIP-94", "NIP-98", "NIP-99", "NIP-7D", "NIP-A0",
+		"NIP-86", "NIP-87", "NIP-88", "NIP-89", "NIP-90", "NIP-92", "NIP-94", "NIP-98", "NIP-99", "NIP-7D", "NIP-A0",
 		"NIP-A4", "NIP-B0", "NIP-C0", "NIP-F4", "NIP-CC", "NIP-C7", "NIP-B7",
 	}
 
@@ -34,8 +34,8 @@ func TestDefaultSupportedNIPsCanonicalRegistry(t *testing.T) {
 		}
 	}
 
-	if len(actual) != 78 {
-		t.Fatalf("DefaultSupportedNIPs contains %d entries, want 78", len(actual))
+	if len(actual) != 79 {
+		t.Fatalf("DefaultSupportedNIPs contains %d entries, want 79", len(actual))
 	}
 	if !reflect.DeepEqual(actual, expected) {
 		t.Fatalf("DefaultSupportedNIPs drifted\n got: %v\nwant: %v", actual, expected)

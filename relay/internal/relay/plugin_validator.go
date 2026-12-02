@@ -326,12 +326,19 @@ func (pv *PluginValidator) ValidateEvent(ctx context.Context, event nostr.Event)
 		// Check if it's an ephemeral event (20000-29999) - these should be allowed per NIP-16
 		if event.Kind >= 20000 && event.Kind < 30000 {
 			// Ephemeral events are allowed but not stored
-		} else if event.Kind >= 5000 && event.Kind <= 5999 {
-			// NIP-90 DVM job requests
-		} else if event.Kind >= 6000 && event.Kind <= 6999 {
-			// NIP-90 DVM job results
-		} else if event.Kind == 7000 {
-			// NIP-90 DVM job feedback
+		} else if nips.IsNIP90Event(event.Kind) {
+			// NIP-90 data vending: job requests (5000-5999), results (6000-6999)
+			// and feedback (7000).
+			//
+			// These kinds were previously accepted with no validation and no
+			// advertisement -- an operator reading NIP-11 concluded NIP-90 was
+			// unsupported while the relay stored 6,852 unvalidated job events.
+			// Now validated AND advertised.
+			//
+			// Enforced rather than warn-first: the spec says "All tags are
+			// optional" for requests, and every check here is on the SHAPE of a
+			// tag that is present (a relay URL, a millisat amount, a JSON
+			// request). Nothing here requires a tag that production events lack.
 		} else if event.Kind >= 9000 && event.Kind <= 9030 {
 			// NIP-29 Relay-based Groups moderation events
 		} else if event.Kind == 9021 || event.Kind == 9022 {
@@ -769,6 +776,19 @@ func (pv *PluginValidator) validateWithDedicatedNIPs(event *nostr.Event) error {
 	case 11126:
 		return nips.ValidateEntrypoint(event)
 	default:
+		// NIP-90 data vending kinds are a RANGE, not single kinds, so they
+		// cannot be switch cases. Checked here rather than in
+		// ValidateAndProcessEvent so the rule is reachable from the same
+		// entry point as every other kind's validation.
+		//
+		// Enforced, not warn-first: the spec says "All tags are optional" for
+		// requests, and every check is on the SHAPE of a tag that is present.
+		if nips.IsNIP90Event(event.Kind) {
+			if err := nips.ValidateNIP90Event(*event); err != nil {
+				return fmt.Errorf("NIP-90 validation failed: %w", err)
+			}
+			return nil
+		}
 		// Check for NIP-16 ephemeral events
 		if event.Kind >= 20000 && event.Kind < 30000 {
 			return nips.ValidateEventTreatment(event)

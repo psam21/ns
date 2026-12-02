@@ -90,6 +90,7 @@ var DefaultSupportedNIPs = []interface{}{
 	87,   // NIP-87: Cashu and Fedimint Discoverability
 	88,   // NIP-88: Polls
 	89,   // NIP-89: Recommended Application Handlers
+	90,   // NIP-90: Data Vending Machines
 	92,   // NIP-92: Media Attachments (imeta)
 	94,   // NIP-94: File Metadata
 	98,   // NIP-98: HTTP Auth
@@ -386,7 +387,7 @@ var NIPKindNames = map[int]string{
 	87:    "NIP-87: Ecash Discovery",
 	88:    "NIP-88: Polls",
 	89:    "NIP-89: App Handlers",
-	90:    "NIP-90: Data Vending",
+	90:    "NIP-90: Data Vending Machines",
 	92:    "NIP-92: Media Attachments",
 	94:    "NIP-94: File Metadata",
 	98:    "NIP-98: HTTP Auth",

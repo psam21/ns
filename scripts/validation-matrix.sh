@@ -60,7 +60,7 @@ run_row 7 "Blossom upload tests" \
 
 # Row 8: Relay endpoint checks (production)
 run_row 8 "Relay endpoint checks" \
-    "curl -s -H 'Accept: application/nostr+json' https://relay.epochshield.com | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d.get(\"name\") and len(d.get(\"supported_nips\", [])) == 78' && curl -s https://relay.epochshield.com/api/events | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d.get(\"relay_health\") == \"ok\"; assert d.get(\"stored_events_ready\") == True'"
+    "curl -s -H 'Accept: application/nostr+json' https://relay.epochshield.com | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d.get(\"name\") and len(d.get(\"supported_nips\", [])) == 79' && curl -s https://relay.epochshield.com/api/events | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d.get(\"relay_health\") == \"ok\"; assert d.get(\"stored_events_ready\") == True'"
 
 # Row 9: NIP harness (static coverage)
 run_row 9 "NIP harness" \

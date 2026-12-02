@@ -80,10 +80,10 @@ if [[ ! -f "$MATRIX" ]]; then
     fail "coverage matrix is missing: $MATRIX"
 else
     mapfile -t matrix_ids < <(awk -F '\t' '$1 !~ /^#/ && NF >= 5 {print $1}' "$MATRIX")
-    if [[ "${#matrix_ids[@]}" -ne 78 ]]; then
-        fail "coverage matrix contains ${#matrix_ids[@]} rows; expected 78"
+    if [[ "${#matrix_ids[@]}" -ne 79 ]]; then
+        fail "coverage matrix contains ${#matrix_ids[@]} rows; expected 79"
     else
-        printf 'PASS: coverage matrix contains 78 rows\n'
+        printf 'PASS: coverage matrix contains 79 rows\n'
     fi
 
     duplicate_ids=$(printf '%s\n' "${matrix_ids[@]}" | sort | uniq -d)
@@ -185,7 +185,7 @@ if [[ "$LIVE" == true && "$failures" -eq 0 ]]; then
         mapfile -t advertised < <(printf '%s' "$INFO" | jq -r '.supported_nips[] | ("NIP-" + (tostring | if length == 1 then "0" + . else . end))' | sort)
         mapfile -t expected < <(awk -F '\t' '$1 !~ /^#/ && NF >= 5 {print $1}' "$MATRIX" | sort)
         if [[ "${advertised[*]}" == "${expected[*]}" ]]; then
-            printf 'PASS: live NIP-11 registry matches all 78 matrix identifiers\n'
+            printf 'PASS: live NIP-11 registry matches all 79 matrix identifiers\n'
         else
             fail 'live NIP-11 registry does not match coverage matrix'
             printf 'Expected:\n%s\n' "${expected[*]}" >&2
@@ -207,7 +207,7 @@ elif [[ "$LIVE" == true ]]; then
 fi
 
 printf '\n=== SUMMARY ===\n'
-printf 'Matrix rows: 78\n'
+printf 'Matrix rows: 79\n'
 printf 'Automated rows: %d\n' "${automated_rows:-0}"
 printf 'Manual/service rows: %d\n' "${manual_rows:-0}"
 printf 'Result: %s\n' "$([[ "$failures" -eq 0 ]] && printf PASS || printf FAIL)"

@@ -52,8 +52,8 @@ func TestBuildEventBreakdownData(t *testing.T) {
 }
 
 func TestSupportedNIPRegistryCount(t *testing.T) {
-	if got := len(constants.DefaultSupportedNIPs); got != 78 {
-		t.Fatalf("expected 78 supported NIPs, got %d", got)
+	if got := len(constants.DefaultSupportedNIPs); got != 79 {
+		t.Fatalf("expected 79 supported NIPs, got %d", got)
 	}
 }
 

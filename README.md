@@ -51,11 +51,11 @@ Nostr clients (desktop, web, and mobile)
 
 ## Supported NIPs
 
-The relay advertises **78 supported NIP identifiers** through NIP-11 and the dashboard. The canonical source is [`relay/internal/constants/relay_metadata.go`](relay/internal/constants/relay_metadata.go); the dashboard renders the complete registry in a searchable, internally scrollable panel.
+The relay advertises **79 supported NIP identifiers** through NIP-11 and the dashboard. The canonical source is [`relay/internal/constants/relay_metadata.go`](relay/internal/constants/relay_metadata.go); the dashboard renders the complete registry in a searchable, internally scrollable panel.
 
 An advertised NIP is a protocol-surface declaration, not a claim that every part of the specification is enforced by a dedicated validator. Relay behavior is implemented across the connection, filter, validation, storage, and web packages. The integration test inventory is documented in [`relay/tests/nips/README.md`](relay/tests/nips/README.md), and the full registry, coverage matrix, and per-area implementation notes live in [`.github/copilot-instructions.md`](.github/copilot-instructions.md).
 
-The current registry includes: NIP-01, NIP-02, NIP-05, NIP-07, NIP-09, NIP-10, NIP-11, NIP-13, NIP-17, NIP-18, NIP-19, NIP-21, NIP-22, NIP-23, NIP-24, NIP-25, NIP-27, NIP-29, NIP-30, NIP-32, NIP-34, NIP-35, NIP-36, NIP-37, NIP-38, NIP-39, NIP-40, NIP-42, NIP-43, NIP-44, NIP-45, NIP-46, NIP-47, NIP-48, NIP-49, NIP-50, NIP-51, NIP-52, NIP-53, NIP-5A, NIP-54, NIP-56, NIP-57, NIP-58, NIP-59, NIP-60, NIP-61, NIP-62, NIP-64, NIP-65, NIP-66, NIP-67, NIP-69, NIP-70, NIP-71, NIP-75, NIP-77, NIP-78, NIP-84, NIP-85, NIP-86, NIP-87, NIP-88, NIP-89, NIP-92, NIP-94, NIP-98, NIP-99, NIP-7D, NIP-A0, NIP-A4, NIP-B0, NIP-C0, NIP-F4, NIP-CC, NIP-C7, and NIP-B7.
+The current registry includes: NIP-01, NIP-02, NIP-05, NIP-07, NIP-09, NIP-10, NIP-11, NIP-13, NIP-17, NIP-18, NIP-19, NIP-21, NIP-22, NIP-23, NIP-24, NIP-25, NIP-27, NIP-29, NIP-30, NIP-32, NIP-34, NIP-35, NIP-36, NIP-37, NIP-38, NIP-39, NIP-40, NIP-42, NIP-43, NIP-44, NIP-45, NIP-46, NIP-47, NIP-48, NIP-49, NIP-50, NIP-51, NIP-52, NIP-53, NIP-5A, NIP-54, NIP-56, NIP-57, NIP-58, NIP-59, NIP-60, NIP-61, NIP-62, NIP-64, NIP-65, NIP-66, NIP-67, NIP-69, NIP-70, NIP-71, NIP-75, NIP-77, NIP-78, NIP-84, NIP-85, NIP-86, NIP-87, NIP-88, NIP-89, NIP-90, NIP-92, NIP-94, NIP-98, NIP-99, NIP-7D, NIP-A0, NIP-A4, NIP-B0, NIP-C0, NIP-F4, NIP-CC, NIP-C7, and NIP-B7.
 
 In addition to the standard registry, the relay contains two project-specific protocol extensions: **XX — Time Capsules** and **YY — Nostr Web Pages**. Their implementation is under [`relay/internal/relay/nips`](relay/internal/relay/nips).
 
@@ -70,7 +70,7 @@ RELAY_URL=ws://localhost:8080 HTTP_URL=http://localhost:8080 \
   ./tests/nips/run_coverage.sh --live
 ```
 
-The matrix contains one row for every advertised identifier and marks whether the evidence is a relay integration test, registry-contract coverage, client/ecosystem review, or Blossom/service review. This is the honest way to cover all 78 NIPs: client-only specifications and external media protocols cannot be meaningfully validated by pretending they are relay event tests.
+The matrix contains one row for every advertised identifier and marks whether the evidence is a relay integration test, registry-contract coverage, client/ecosystem review, or Blossom/service review. This is the honest way to cover all 79 NIPs: client-only specifications and external media protocols cannot be meaningfully validated by pretending they are relay event tests.
 
 ## Blossom media service
 
@@ -173,7 +173,7 @@ HTTP_URL=http://localhost:8080 \
 RELAY_URL=ws://localhost:8080 ./tests/nips/test_nip01.sh
 ```
 
-The runner stops using the old hard-coded public endpoints, passes a shared `RELAY_URL` and `HTTP_URL` to each script, reports pass/fail totals, and exits non-zero if any script fails. For all 78 advertised identifiers, run `./tests/nips/run_coverage.sh --static`; use `--live` only against an isolated or authorized relay. See [`relay/tests/nips/README.md`](relay/tests/nips/README.md) and [`relay/tests/nips/coverage.tsv`](relay/tests/nips/coverage.tsv) for the complete matrix.
+The runner stops using the old hard-coded public endpoints, passes a shared `RELAY_URL` and `HTTP_URL` to each script, reports pass/fail totals, and exits non-zero if any script fails. For all 79 advertised identifiers, run `./tests/nips/run_coverage.sh --static`; use `--live` only against an isolated or authorized relay. See [`relay/tests/nips/README.md`](relay/tests/nips/README.md) and [`relay/tests/nips/coverage.tsv`](relay/tests/nips/coverage.tsv) for the complete matrix.
 
 ## Production deployment
 

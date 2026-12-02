@@ -65,6 +65,7 @@ NIP-86	relay-control	contract	registry-contract	Relay management API
 NIP-87	relay-event	contract	registry-contract	Cashu and Fedimint discovery
 NIP-88	relay-event	integration	test_nip84_88_99_b7.sh	Poll events; option shape in warn-first
 NIP-89	client-ecosystem	manual	manual	Application-handler discovery is client-facing
+NIP-90	relay-event	integration	test_nip90.sh	Data vending job requests, results and feedback tag shapes
 NIP-92	relay-event	contract	registry-contract	Media attachment tags
 NIP-94	relay-event	contract	registry-contract	File metadata events
 NIP-98	relay-control	contract	registry-contract	HTTP authentication; implemented in blossom/, not the relay

@@ -36,7 +36,7 @@ The public brand is **relay.epochshield.com**. The codebase originated from upst
 | Blossom internal port | `3000` |
 | Relay log file | `/var/log/relay/relay.log` — **not the journal** |
 | Database | PostgreSQL 16, normally local to the production host |
-| Advertised NIP registry | 78 identifiers in `relay/internal/constants/relay_metadata.go` |
+| Advertised NIP registry | 79 identifiers in `relay/internal/constants/relay_metadata.go` |
 
 Ports 8080, 2112 and 3000 are firewalled from the internet; only Caddy-published
 443/80 is reachable, so reach the internals over SSH. Never commit host IP
@@ -399,7 +399,7 @@ and shrinking it risks dropping events that are currently accepted.
 ### How to read the registry
 
 `DefaultSupportedNIPs` in `relay/internal/constants/relay_metadata.go` is the
-canonical advertised registry: **78 identifiers** (68 decimal plus 10 quoted
+canonical advertised registry: **79 identifiers** (69 decimal plus 10 quoted
 hex — `5A`, `7D`, `A0`, `A4`, `B0`, `B7`, `C0`, `C7`, `CC`, `F4`). The public
 dashboard renders the complete list in a searchable, internally scrollable
 panel. `relay/internal/web/handler_test.go` asserts the exact count.
@@ -417,7 +417,7 @@ coverage gate exists to catch.
 
 ### Coverage matrix
 
-`relay/tests/nips/coverage.tsv` has one row per advertised identifier — 78
+`relay/tests/nips/coverage.tsv` has one row per advertised identifier — 79
 rows, currently classed as:
 
 | Evidence class | Rows | Meaning |
@@ -522,7 +522,7 @@ the strength of a grep.
 | Area | Primary locations | Verification |
 |---|---|---|
 | Protocol, subscriptions, filters, lifecycle | `relay/internal/relay/connection.go`, `subscription.go`, `filter.go`; `storage/event_processor.go` | Go tests + NIP scripts |
-| Relay metadata and registry | `relay/internal/constants/relay_metadata.go`, `internal/web/handler.go` | NIP-11 + exact 78-entry test |
+| Relay metadata and registry | `relay/internal/constants/relay_metadata.go`, `internal/web/handler.go` | NIP-11 + exact 79-entry test |
 | Authentication and protected events | `relay/internal/relay/connection.go`, `nips/nip42.go` | Go tests + integration |
 | Deletion and vanish | `relay/internal/storage/queries.go`, `event_processor.go` | Go storage tests + NIP-09 |
 | COUNT, search, negentropy | `relay/internal/relay/nips/nip45.go`, `filter.go`, `nip77.go` | Go tests + targeted scripts |
@@ -790,7 +790,7 @@ re-check the `using:` line rather than trusting this list.
 |---|---|
 | `relay/cmd/main.go` | Relay entry point |
 | `relay/cmd/root.go` | CLI commands and configuration loading |
-| `relay/internal/constants/relay_metadata.go` | Relay metadata, 78 supported NIPs, custom NIPs, advertised limits |
+| `relay/internal/constants/relay_metadata.go` | Relay metadata, 79 supported NIPs, custom NIPs, advertised limits |
 | `relay/internal/relay/plugin_validator.go` | Central event validation and allowed-kind rules |
 | `relay/internal/relay/connection.go` | WebSocket routing, AUTH, protected events, subscriptions, rate limits |
 | `relay/internal/relay/subscription.go` | Subscription lifecycle and query dispatch |
@@ -810,7 +810,7 @@ re-check the `using:` line rather than trusting this list.
 | `relay/web/static/style.css` | Dashboard styles and theme system |
 | `relay/web/static/script.js` | Dashboard hydration, filtering, refresh, interactions |
 | `relay/web/static/test/` | Dashboard E2E suite (issue #131): minimal DOM, harness, per-area suites |
-| `relay/tests/nips/` | 78-row coverage matrix, 36 NIP scripts, suite runners |
+| `relay/tests/nips/` | 79-row coverage matrix, 37 NIP scripts, suite runners |
 | `deploy/ns-deploy-full.sh` | Transactional deploy with health gate and rollback |
 | `deploy/relay-memory-watch.sh` | Health watcher (exit 0/1/2) |
 | `deploy/relay-alert.sh` | Edge-triggered webhook notifier |

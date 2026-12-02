@@ -400,3 +400,59 @@ func TestWarnFirstDoesNotRelaxEnforcedChecks(t *testing.T) {
 		t.Fatalf("unexpected rejection reason: %s", reason)
 	}
 }
+
+// TestValidateEventEnforcesNIP90TagShapes pins that the NIP-90 ranges reach the
+// validator instead of being accepted unconditionally.
+//
+// These kinds were accepted with no validation at all while NIP-11 did not
+// advertise NIP-90, so an operator could not tell what the relay was storing.
+// The base ValidateEvent only gates the kind; the tag-shape checks live in
+// ValidateAndProcessEvent, so this asserts the kind is admitted and the
+// malformed shapes are caught by the NIP-90 validator directly.
+func TestValidateEventEnforcesNIP90TagShapes(t *testing.T) {
+	cfg := &config.Config{
+		Relay: config.RelayConfig{
+			MinPowDifficulty: 0,
+			ThrottlingConfig: config.ThrottlingConfig{MaxContentLen: 64000},
+		},
+	}
+	validator := NewPluginValidator(cfg, nil)
+
+	for _, kind := range []int{5000, 5999, 6000, 6999, 7000} {
+		event := nostr.Event{Kind: kind, CreatedAt: nostr.Now(), Content: ""}
+		if err := event.Sign(nostr.GeneratePrivateKey()); err != nil {
+			t.Fatalf("sign kind %d: %v", kind, err)
+		}
+		if valid, reason := validator.ValidateEvent(context.Background(), event); !valid {
+			t.Errorf("NIP-90 kind %d rejected as unsupported: %s", kind, reason)
+		}
+	}
+
+	// The tag-shape rules must actually be enforced, not just the kind admitted.
+	// Without these the test above would pass against a build that accepts
+	// everything in the range.
+	bad := nostr.Event{
+		Kind:      5000,
+		CreatedAt: nostr.Now(),
+		Tags:      nostr.Tags{{"bid", "free"}},
+	}
+	if err := bad.Sign(nostr.GeneratePrivateKey()); err != nil {
+		t.Fatalf("sign malformed request: %v", err)
+	}
+	if valid, reason := validator.ValidateEvent(context.Background(), bad); valid {
+		t.Error("job request with a non-numeric bid accepted")
+	} else if !strings.Contains(reason, "NIP-90") {
+		t.Errorf("unexpected reason for malformed request: %s", reason)
+	}
+
+	// 7001 is outside the reserved range and must stay unsupported.
+	event := nostr.Event{Kind: 7001, CreatedAt: nostr.Now()}
+	if err := event.Sign(nostr.GeneratePrivateKey()); err != nil {
+		t.Fatalf("sign kind 7001: %v", err)
+	}
+	if valid, reason := validator.ValidateEvent(context.Background(), event); valid {
+		t.Error("kind 7001 accepted; it is outside the NIP-90 range")
+	} else if !strings.Contains(reason, "unsupported event kind") {
+		t.Errorf("unexpected reason for kind 7001: %s", reason)
+	}
+}
