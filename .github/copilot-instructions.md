@@ -130,6 +130,14 @@ in a tombstone, removes the owned target and stores the signed request.
 Deleting a deletion request cannot remove the target's tombstone. Startup
 backfill is transactionally idempotent.
 
+There is no verified mixed-version writer rollout. The previous relay path
+acknowledges deletions after queueing and does not create these tombstones.
+Drain/stop every old writer before accepting TLDR events with this version.
+Rollback may restore the old binary only while retaining the additive column,
+tombstone table and migration ledger; the old binary will not provide TLDR
+admission semantics. The operator must review the owned-host rollout and
+rollback sequence before any deployment.
+
 Run isolated tests with `TLDR_TEST_DATABASE_URL` pointing only to a task-owned
 local PostgreSQL instance; tests create and clean individual schemas, not the
 database. Missing/nonlocal URLs fail rather than skip:
