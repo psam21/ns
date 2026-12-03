@@ -86,6 +86,64 @@ func TestTldrDuplicateRequiresValidatedAdmission(t *testing.T) {
 	}
 }
 
+func TestTldrDeletionDuplicateStillChecksOwnership(t *testing.T) {
+	db, validator := relayTldrDB(t)
+	targetKey := nostr.GeneratePrivateKey()
+	target := signTldrIntegration(t, targetKey, 1, "Another author's event", nostr.Tags{})
+	if err := db.InsertEvent(t.Context(), target); err != nil {
+		t.Fatal(err)
+	}
+	attacker := signTldrIntegration(t, nostr.GeneratePrivateKey(), 5, "", nostr.Tags{{"e", target.ID}})
+	if err := db.InsertEvent(t.Context(), attacker); err != nil {
+		t.Fatal(err)
+	}
+	if valid, reason, err := validator.ValidateAndProcessEvent(t.Context(), attacker); err != nil || valid {
+		t.Fatalf("unvalidated deletion duplicate accepted: valid=%v reason=%s err=%v", valid, reason, err)
+	}
+}
+
+func TestTldrDeletionCanBeRetriedAgainstOwnedTombstone(t *testing.T) {
+	db, validator := relayTldrDB(t)
+	key := nostr.GeneratePrivateKey()
+	target := signTldrIntegration(t, key, 2104, "Delete once", nostr.Tags{})
+	if _, err := db.InsertTldrEvent(t.Context(), target); err != nil {
+		t.Fatal(err)
+	}
+	processor := storage.NewEventProcessor(t.Context(), db, 1)
+	t.Cleanup(processor.Shutdown)
+	first := signTldrIntegration(t, key, 5, "", nostr.Tags{{"e", target.ID}})
+	if err := processor.ProcessDurableEvent(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+	retry := signTldrIntegration(t, key, 5, "Authorized repeat request", nostr.Tags{{"e", target.ID}})
+	if valid, reason, err := validator.ValidateAndProcessEvent(t.Context(), retry); err != nil || !valid {
+		t.Fatalf("owned tombstone was not recognized for a repeat deletion: valid=%v reason=%s err=%v", valid, reason, err)
+	}
+	if err := processor.ProcessDurableEvent(t.Context(), retry); err != nil {
+		t.Fatalf("authorized repeat deletion was not durable: %v", err)
+	}
+	foreign := signTldrIntegration(t, nostr.GeneratePrivateKey(), 5, "", nostr.Tags{{"e", target.ID}})
+	if valid, reason, err := validator.ValidateAndProcessEvent(t.Context(), foreign); err != nil || valid {
+		t.Fatalf("foreign author was authorized by target tombstone: valid=%v reason=%s err=%v", valid, reason, err)
+	}
+	if _, err := db.Pool.Exec(t.Context(),
+		"INSERT INTO event_deletions (event_id,pubkey) VALUES ($1,$2)", target.ID, foreign.PubKey); err != nil {
+		t.Fatal(err)
+	}
+	stillLive := signTldrIntegration(t, key, 2104, "Live event takes precedence over stale tombstone", nostr.Tags{})
+	if _, err := db.InsertTldrEvent(t.Context(), stillLive); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Pool.Exec(t.Context(),
+		"INSERT INTO event_deletions (event_id,pubkey) VALUES ($1,$2)", stillLive.ID, foreign.PubKey); err != nil {
+		t.Fatal(err)
+	}
+	staleForeignTombstone := signTldrIntegration(t, foreign.PubKey, 5, "", nostr.Tags{{"e", stillLive.ID}})
+	if valid, reason, err := validator.ValidateAndProcessEvent(t.Context(), staleForeignTombstone); err != nil || valid {
+		t.Fatalf("stale tombstone overrode live owner's identity: valid=%v reason=%s err=%v", valid, reason, err)
+	}
+}
+
 type admissionNode struct {
 	stubNode
 	db        *storage.DB

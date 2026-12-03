@@ -64,20 +64,22 @@ func ValidateEventDeletion(evt *nostr.Event) error {
 	)
 }
 
-// ValidateDeletionAuth returns an error if any "e"‑tagged event in `tags`
-// is ALREADY KNOWN (lookup(id) ⇒ author) and its author differs from `deleter`.
+// ValidateDeletionAuth returns an error when an "e"-tagged target is not
+// owned by the deleter, according to the supplied live-event/tombstone lookup.
 func ValidateDeletionAuth(
 	tags []nostr.Tag,
 	deleter string,
-	lookup func(evt string) (event nostr.Event, ok bool),
+	isOwner func(eventID string, pubkey string) (bool, error),
 ) error {
 	for _, t := range tags {
 		if len(t) >= 2 && t[0] == "e" {
 			id := t[1]
-			if event, ok := lookup(id); !ok {
-				return fmt.Errorf("deletion target event not found: %s", id)
-			} else if event.PubKey != deleter {
-				return fmt.Errorf("unauthorized delete of %s", id)
+			authorized, err := isOwner(id, deleter)
+			if err != nil {
+				return fmt.Errorf("failed to authorize deletion target %s: %w", id, err)
+			}
+			if !authorized {
+				return fmt.Errorf("unauthorized or unknown deletion target: %s", id)
 			}
 		} else if len(t) >= 2 && t[0] == "a" {
 			// Addressable event reference: kind:pubkey:d-tag

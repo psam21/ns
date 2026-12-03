@@ -81,6 +81,13 @@ func TestTldrDeletionOwnershipAndTombstonePostgres(t *testing.T) {
 	if err := db.persistDeletion(t.Context(), foreign); err == nil {
 		t.Fatal("storage accepted another author's deletion")
 	}
+	if _, err := db.Pool.Exec(t.Context(),
+		"INSERT INTO event_deletions (event_id,pubkey) VALUES ($1,$2)", event.ID, foreign.PubKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.persistDeletion(t.Context(), foreign); err == nil {
+		t.Fatal("stale tombstone overrode the live event owner's identity")
+	}
 	deletion := signedTldr(t, key, 5, "", nostr.Tags{{"e", event.ID}})
 	if err := db.persistDeletion(t.Context(), deletion); err != nil {
 		t.Fatal(err)

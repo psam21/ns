@@ -453,19 +453,11 @@ func (pv *PluginValidator) ValidateEvent(ctx context.Context, event nostr.Event)
 
 	// Special handling for deletion events (kind 5)
 	if event.Kind == 5 {
-		// Validate deletion authorization
-		for _, tag := range event.Tags {
-			if len(tag) >= 2 && tag[0] == "e" {
-				targetEvent, err := pv.db.GetEventByID(ctx, tag[1])
-				if err == nil && targetEvent.ID != "" && targetEvent.PubKey != event.PubKey {
-					logger.Warn("Unauthorized deletion attempt blocked",
-						zap.String("deletion_event_id", event.ID),
-						zap.String("deleter_pubkey", event.PubKey),
-						zap.String("target_event_id", tag[1]),
-						zap.String("target_event_pubkey", targetEvent.PubKey))
-					return false, "unauthorized: only the event author can delete their events"
-				}
-			}
+		if err := nips.ValidateDeletionAuth(event.Tags, event.PubKey,
+			func(id, pubkey string) (bool, error) {
+				return pv.db.IsEventOwnedBy(ctx, id, pubkey)
+			}); err != nil {
+			return false, fmt.Sprintf("unauthorized deletion: %v", err)
 		}
 	}
 
@@ -940,6 +932,7 @@ func (pv *PluginValidator) ValidateAndProcessEvent(ctx context.Context, event no
 	}
 
 	tldrEvent := event.Kind == tldrThoughtKind || isTldrReply(event)
+	baseValidated := false
 	if event.Kind == tldrReplyKind && !tldrEvent {
 		for _, tag := range event.Tags {
 			if len(tag) < 2 || (tag[0] != "E" && tag[0] != "e") {
@@ -959,6 +952,7 @@ func (pv *PluginValidator) ValidateAndProcessEvent(ctx context.Context, event no
 		if valid, reason := pv.ValidateEvent(dbCtx, event); !valid {
 			return false, reason, nil
 		}
+		baseValidated = true
 		if event.Kind == tldrReplyKind {
 			reply, err := validateTldrEvent(event)
 			if err != nil {
@@ -986,6 +980,12 @@ func (pv *PluginValidator) ValidateAndProcessEvent(ctx context.Context, event no
 				}
 			}
 		}
+	}
+	if event.Kind == 5 {
+		if valid, reason := pv.ValidateEvent(dbCtx, event); !valid {
+			return false, reason, nil
+		}
+		baseValidated = true
 	}
 
 	// Verify event integrity before treating a persisted ID as a duplicate.
@@ -1015,31 +1015,15 @@ func (pv *PluginValidator) ValidateAndProcessEvent(ctx context.Context, event no
 		return true, "duplicate: event already exists", nil
 	}
 
-	// Perform base validation
-	valid, reason := pv.ValidateEvent(dbCtx, event)
-	if !valid {
-		return false, reason, nil
+	if !baseValidated {
+		valid, reason := pv.ValidateEvent(dbCtx, event)
+		if !valid {
+			return false, reason, nil
+		}
 	}
 
 	// Special handling for specific event kinds
 	switch event.Kind {
-	case 5: // deletion
-		if err := nips.ValidateDeletionAuth(
-			event.Tags,
-			event.PubKey,
-			func(id string) (nostr.Event, bool) {
-				evt, err := pv.db.GetEventByID(dbCtx, id)
-				if err != nil {
-					logger.Error("Error fetching event for deletion validation",
-						zap.String("event_id", id),
-						zap.Error(err))
-					return nostr.Event{}, false
-				}
-				return evt, true
-			},
-		); err != nil {
-			return false, err.Error(), nil
-		}
 	case 0: // Metadata
 		if err := pv.validateMetadataEvent(event); err != nil {
 			return false, err.Error(), nil

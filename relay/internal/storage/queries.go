@@ -487,6 +487,20 @@ func (db *DB) EventExists(ctx context.Context, eventID string) (bool, error) {
 	return exists, err
 }
 
+func (db *DB) IsEventOwnedBy(ctx context.Context, eventID, pubkey string) (bool, error) {
+	var authorized bool
+	err := db.Pool.QueryRow(ctx, `SELECT
+		EXISTS(SELECT 1 FROM events WHERE id=$1 AND pubkey=$2)
+		OR (
+			NOT EXISTS(SELECT 1 FROM events WHERE id=$1)
+			AND EXISTS(SELECT 1 FROM event_deletions WHERE event_id=$1 AND pubkey=$2)
+		)`, eventID, pubkey).Scan(&authorized)
+	if err != nil {
+		return false, fmt.Errorf("failed to verify deletion target owner: %w", err)
+	}
+	return authorized, nil
+}
+
 func (db *DB) GetAdmittedTldrThought(ctx context.Context, eventID string) (nostr.Event, bool, error) {
 	var evt nostr.Event
 	var createdAt int64
@@ -731,7 +745,10 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 		var authorized bool
 		if err := tx.QueryRow(ctx, `SELECT
 			EXISTS(SELECT 1 FROM events WHERE id=$1 AND pubkey=$2)
-			OR EXISTS(SELECT 1 FROM event_deletions WHERE event_id=$1 AND pubkey=$2)`,
+			OR (
+				NOT EXISTS(SELECT 1 FROM events WHERE id=$1)
+				AND EXISTS(SELECT 1 FROM event_deletions WHERE event_id=$1 AND pubkey=$2)
+			)`,
 			id, del.PubKey,
 		).Scan(&authorized); err != nil {
 			return fmt.Errorf("failed to verify deletion ownership: %w", err)

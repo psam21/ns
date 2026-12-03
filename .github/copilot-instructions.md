@@ -129,6 +129,9 @@ insert, after lock acquisition. Deletion atomically preserves that timestamp
 in a tombstone, removes the owned target and stores the signed request.
 Deleting a deletion request cannot remove the target's tombstone. Startup
 backfill is transactionally idempotent.
+NIP-09 ownership checks run before duplicate success and may authorize a
+repeated request from its owner using the tombstone. A live event row always
+takes precedence over conflicting legacy tombstones.
 
 There is no verified mixed-version writer rollout. The previous relay path
 acknowledges deletions after queueing and does not create these tombstones.
