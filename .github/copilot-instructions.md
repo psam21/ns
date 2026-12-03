@@ -102,6 +102,72 @@ node --check web/static/script.js
 ./web/static/test/run_dashboard_e2e.sh   # dashboard E2E suite (issue #131)
 ```
 
+### TLDR Town admission draft (ref psam21/tldr-town#10)
+
+This branch is not release-ready and does not authorize deployment. Kinds
+2104 and TLDR-thread 1111 use signature, text and exact tag checks, followed
+by synchronous PostgreSQL admission. Other NIP-22 comments retain the general
+relay path. Referenced admitted events and tombstones determine TLDR scope;
+false `K`/`k` claims cannot bypass it. Admission also checks parent visibility,
+ownership and reply policy, rechecking persisted parent state transactionally.
+
+The durable path requires synchronous PostgreSQL commit before `OK true`;
+queue insertion and Bloom membership are not evidence. One bounded three-second
+write is followed, on uncertain failure, by at most one one-second database
+confirmation. Nonblocking notification does not delay ACK. Local integration
+tests observe the real handler blocked inside PostgreSQL before checking the
+WebSocket ACK and independently reading committed rows.
+
+Startup adds nullable `events.admitted_at` and owner-scoped `event_deletions`.
+The historical tombstone backfill is recorded in `relay_schema_migrations` and
+runs once under a PostgreSQL advisory lock, not on every process start. Its
+duration is logged when applied; no production-scale or production-data cost
+has been measured.
+Historical events/deletion references retain unknown admission time; migration
+never backdates credit. New admissions use PostgreSQL `clock_timestamp()` at
+insert, after lock acquisition. Deletion atomically preserves that timestamp
+in a tombstone, removes the owned target and stores the signed request.
+Deleting a deletion request cannot remove the target's tombstone. Startup
+backfill is transactionally idempotent.
+NIP-09 ownership checks run before duplicate success and may authorize a
+repeated request from its owner using the tombstone. A live event row always
+takes precedence over conflicting legacy tombstones.
+
+There is no verified mixed-version writer rollout. The previous relay path
+acknowledges deletions after queueing and does not create these tombstones.
+Drain/stop every old writer before accepting TLDR events with this version.
+Rollback may restore the old binary only while retaining the additive column,
+tombstone table and migration ledger; the old binary will not provide TLDR
+admission semantics. The operator must review the owned-host rollout and
+rollback sequence before any deployment.
+
+Run isolated tests with `TLDR_TEST_DATABASE_URL` pointing only to a task-owned
+local PostgreSQL instance; tests create and clean individual schemas, not the
+database. Missing/nonlocal URLs fail rather than skip:
+
+```bash
+set -euo pipefail
+mkdir -p ../temp
+go test -race -tags=integration ./internal/relay ./internal/storage -count=1 \
+  2>&1 | tee ../temp/tldr-postgres.log
+```
+
+CI adds PostgreSQL 16 coverage. Keep both canonical snapshots aligned with
+TLDR Town's `protocol/vectors/tldr-event-vectors.json` and
+`protocol/vectors/tldr-content-vectors.json`. The content corpus pins
+Unicode 15.0 grapheme behavior, rejects explicit schemes and email-shaped
+strings, and treats Unicode dotted labels with a multi-letter suffix as
+link-like (including ambiguous `object.method`). This intentionally favors
+consistent no-link enforcement over a changeable TLD allowlist. The shared
+corpus covers representative text, not every possible Unicode string; do not
+claim universal parity from it.
+
+Storage integration tests also serialize reply admission and parent deletion
+in both orders using observed PostgreSQL advisory-lock waits: a reply that wins
+may remain stored after its parent is deleted; one that follows the committed
+deletion is rejected. This does not claim that replies are transactionally
+removed or that operators can force global deletion.
+
 The `gofmt` check is a CI gate (`fmt` job). 25 Go files had drifted out of
 compliance invisibly, which means a real formatting error in a new change
 cannot be told apart from existing noise.
