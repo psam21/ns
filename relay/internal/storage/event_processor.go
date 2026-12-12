@@ -2,6 +2,8 @@ package storage
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"runtime"
 	"strings"
 	"time"
@@ -15,11 +17,19 @@ import (
 
 // EventProcessor manages event processing with a worker pool
 type EventProcessor struct {
-	eventChan   chan nostr.Event
-	db          *DB
-	workerCount int
-	ctx         context.Context
-	cancel      context.CancelFunc
+	eventChan    chan nostr.Event
+	db           *DB
+	durableStore durableEventStore
+	workerCount  int
+	ctx          context.Context
+	cancel       context.CancelFunc
+}
+
+type durableEventStore interface {
+	InsertTldrEvent(context.Context, nostr.Event) (bool, error)
+	persistDeletion(context.Context, nostr.Event) error
+	EventExists(context.Context, string) (bool, error)
+	IsTldrEventAdmitted(context.Context, string) (bool, error)
 }
 
 // NewEventProcessor creates a new event processor
@@ -30,11 +40,12 @@ func NewEventProcessor(ctx context.Context, db *DB, bufferSize int) *EventProces
 	workerCount := runtime.NumCPU() * 2
 
 	ep := &EventProcessor{
-		eventChan:   make(chan nostr.Event, bufferSize),
-		db:          db,
-		workerCount: workerCount,
-		ctx:         ctx,
-		cancel:      cancel,
+		eventChan:    make(chan nostr.Event, bufferSize),
+		db:           db,
+		durableStore: db,
+		workerCount:  workerCount,
+		ctx:          ctx,
+		cancel:       cancel,
 	}
 
 	// Start worker goroutines
@@ -98,6 +109,62 @@ func (ep *EventProcessor) QueueEvent(evt nostr.Event) bool {
 			zap.Int("kind", evt.Kind))
 		return false
 	}
+}
+
+func (ep *EventProcessor) ProcessDurableEvent(ctx context.Context, evt nostr.Event) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("durable admission canceled: %w", err)
+	}
+	if evt.Kind != 5 && evt.Kind != 2104 && evt.Kind != 1111 {
+		return fmt.Errorf("event kind %d does not use durable admission", evt.Kind)
+	}
+
+	var inserted bool
+	var err error
+	processCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	if evt.Kind == 5 {
+		err = ep.durableStore.persistDeletion(processCtx, evt)
+	} else {
+		inserted, err = ep.durableStore.InsertTldrEvent(processCtx, evt)
+	}
+	cancel()
+	if errors.Is(err, ErrTldrAdmissionRejected) {
+		return fmt.Errorf("durable admission rejected: %w", err)
+	}
+
+	if err != nil {
+		confirmed := false
+		var checkErr error
+		checkCtx, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		if evt.Kind == 5 {
+			confirmed, checkErr = ep.durableStore.EventExists(checkCtx, evt.ID)
+		} else {
+			confirmed, checkErr = ep.durableStore.IsTldrEventAdmitted(checkCtx, evt.ID)
+		}
+		if checkErr != nil {
+			return fmt.Errorf("durable admission outcome is unknown: write failed: %v; confirmation failed: %w", err, checkErr)
+		}
+		if !confirmed {
+			return fmt.Errorf("durable admission failed: %w", err)
+		}
+		inserted = false
+	}
+
+	// This path deliberately bypasses the probabilistic, worker-owned Bloom filter.
+	if inserted {
+		metrics.IncrementStoredEvents()
+	}
+	if ep.db.eventDispatcher != nil {
+		select {
+		case ep.db.eventDispatcher.eventBuffer <- &evt:
+		default:
+			logger.Warn("Event persisted but local broadcast buffer is full",
+				zap.String("event_id", evt.ID),
+				zap.Int("kind", evt.Kind))
+		}
+	}
+	return nil
 }
 
 // processEvents handles database insertion with retries
