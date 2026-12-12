@@ -287,7 +287,15 @@ type WsConnection struct {
 	backpressureChan   chan struct{} // Channel for backpressure handling
 
 	// Event dispatcher integration
-	clientID    string
+	clientID string
+	// eventChan is the dispatcher client channel for this connection. It is
+	// written only under subMu (subscribeDispatcher/unsubscribeDispatcher)
+	// and read by processDispatcherEvents, which receives its own copy as a
+	// parameter at spawn time. Never read c.eventChan from the goroutine:
+	// unsubscribeDispatcher nils the field while the goroutine may still be
+	// starting, which is a data race (and could make it select on a nil
+	// channel forever). The field itself is only consulted under subMu to
+	// decide whether the connection is currently registered.
 	eventChan   chan *nostr.Event
 	eventCtx    context.Context
 	eventCancel context.CancelFunc
@@ -847,8 +855,13 @@ func (c *WsConnection) HandleMessages(ctx context.Context, cfg config.RelayConfi
 	}
 }
 
-// processDispatcherEvents handles real-time events from the event dispatcher
-func (c *WsConnection) processDispatcherEvents() {
+// processDispatcherEvents handles real-time events from the event dispatcher.
+// It receives the client channel as a parameter rather than reading
+// c.eventChan: unsubscribeDispatcher nils that field under subMu while this
+// goroutine may still be starting, so reading the field here races with the
+// nil write. The goroutine exits when the dispatcher closes the channel
+// (RemoveClient) or the connection context is canceled.
+func (c *WsConnection) processDispatcherEvents(eventChan chan *nostr.Event) {
 	defer func() {
 		if r := recover(); r != nil {
 			logger.Error("Recovered from panic in processDispatcherEvents",
@@ -856,7 +869,7 @@ func (c *WsConnection) processDispatcherEvents() {
 				zap.String("client", c.RemoteAddr()))
 		}
 	}()
-	if c.eventChan == nil {
+	if eventChan == nil {
 		return
 	}
 
@@ -864,7 +877,7 @@ func (c *WsConnection) processDispatcherEvents() {
 		select {
 		case <-c.eventCtx.Done():
 			return
-		case event := <-c.eventChan:
+		case event := <-eventChan:
 			if event == nil {
 				return // Channel closed
 			}
@@ -1168,7 +1181,7 @@ func (c *WsConnection) subscribeDispatcher() {
 		return
 	}
 	c.eventChan = ed.AddClient(c.clientID)
-	go c.processDispatcherEvents()
+	go c.processDispatcherEvents(c.eventChan)
 }
 
 // unsubscribeDispatcher removes the connection from the dispatcher if
