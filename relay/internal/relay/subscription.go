@@ -435,11 +435,22 @@ func (c *WsConnection) hasSubscription(subID string) bool {
 // addSubscription registers filters under subID and reports whether subID was
 // already registered, so callers can keep the ActiveSubscriptions gauge in
 // step with the map.
+//
+// The first subscription on a connection also registers the connection with
+// the event dispatcher (lazy subscribe, issue #96). Without this, REQ
+// subscriptions stored here never receive live events: processDispatcherEvents
+// only runs for connections registered via subscribeDispatcher, and the REQ
+// path bypassed the exported AddSubscription that performs that registration.
+// subscribeDispatcher must be called with c.subMu held, which it is here.
 func (c *WsConnection) addSubscription(subID string, filters []nostr.Filter) bool {
 	c.subMu.Lock()
 	defer c.subMu.Unlock()
 	_, replaced := c.subscriptions[subID]
+	first := len(c.subscriptions) == 0
 	c.subscriptions[subID] = filters
+	if first {
+		c.subscribeDispatcher()
+	}
 	return replaced
 }
 
@@ -456,7 +467,13 @@ func (c *WsConnection) subscriptionCount() int {
 func (c *WsConnection) removeSubscription(subID string) {
 	c.subMu.Lock()
 	defer c.subMu.Unlock()
+	if _, exists := c.subscriptions[subID]; !exists {
+		return
+	}
 	delete(c.subscriptions, subID)
+	if len(c.subscriptions) == 0 {
+		c.unsubscribeDispatcher()
+	}
 }
 
 func (c *WsConnection) getSubscriptionFilters(subID string) []nostr.Filter {

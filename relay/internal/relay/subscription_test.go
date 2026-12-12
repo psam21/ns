@@ -2,12 +2,15 @@ package relay
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/nbd-wtf/go-nostr"
+	"github.com/psam21/ns/relay/internal/storage"
 )
 
 // TestSubscriptionCountIsLockProtected documents that the MaxSubscriptions cap
@@ -104,6 +107,114 @@ func TestSubscriptionCountConcurrentWithMapReplacement(t *testing.T) {
 	// The map is being swapped under the lock, so the final count is
 	// nondeterministic. All this asserts is that reading it did not race.
 	_ = conn.subscriptionCount()
+}
+
+// dispatcherNode is a stubNode that returns a real (unstarted) dispatcher, so
+// subscribeDispatcher has somewhere to register. The dispatcher is never
+// Start()ed: tests drive its client channels directly instead of going
+// through the broadcast loop, which needs a live database.
+type dispatcherNode struct {
+	stubNode
+	dispatcher *storage.EventDispatcher
+}
+
+func (n *dispatcherNode) GetEventDispatcher() *storage.EventDispatcher { return n.dispatcher }
+
+// TestAddSubscriptionRegistersDispatcher is the regression test for live
+// subscription delivery (psam21/ns#182).
+//
+// The REQ path stores subscriptions via the private addSubscription, while
+// lazy dispatcher registration (issue #96) lived only in the exported
+// AddSubscription, which nothing in the REQ path calls. Result: a subscribed
+// socket received EOSE but never a live EVENT for later publishes, because
+// processDispatcherEvents never ran for it. The first addSubscription must
+// register the connection with the dispatcher; removing the last
+// subscription must unregister it.
+func TestAddSubscriptionRegistersDispatcher(t *testing.T) {
+	dispatcher := storage.NewEventDispatcher(nil)
+	conn, _ := newTestConnection(t, testContext(t))
+	conn.node = &dispatcherNode{dispatcher: dispatcher}
+
+	conn.addSubscription("live", []nostr.Filter{{Kinds: []int{1111}}})
+	if got := dispatcher.GetClientCount(); got != 1 {
+		t.Fatalf("dispatcher clients after first addSubscription = %d, want 1", got)
+	}
+	if conn.eventChan == nil {
+		t.Fatal("eventChan is nil after first addSubscription; live delivery loop never started")
+	}
+
+	// A second subscription on the same connection must not register twice.
+	conn.addSubscription("live-2", []nostr.Filter{{Kinds: []int{2104}}})
+	if got := dispatcher.GetClientCount(); got != 1 {
+		t.Fatalf("dispatcher clients after second addSubscription = %d, want 1", got)
+	}
+
+	// Removing one of two subscriptions keeps the registration.
+	conn.removeSubscription("live")
+	if got := dispatcher.GetClientCount(); got != 1 {
+		t.Fatalf("dispatcher clients after removing one of two = %d, want 1", got)
+	}
+
+	// Removing the last subscription unregisters the connection.
+	conn.removeSubscription("live-2")
+	if got := dispatcher.GetClientCount(); got != 0 {
+		t.Fatalf("dispatcher clients after removing last subscription = %d, want 0", got)
+	}
+	if conn.eventChan != nil {
+		t.Fatal("eventChan still set after last removeSubscription; dispatcher loop would leak")
+	}
+}
+
+// TestLiveDeliveryAfterAddSubscription proves the end-to-end consequence of
+// the registration above: an event pushed into the dispatcher's client
+// channel after addSubscription is delivered to the websocket client when it
+// matches the subscription filter, and suppressed when it does not.
+func TestLiveDeliveryAfterAddSubscription(t *testing.T) {
+	dispatcher := storage.NewEventDispatcher(nil)
+	conn, client := newTestConnection(t, testContext(t))
+	conn.node = &dispatcherNode{dispatcher: dispatcher}
+
+	const subID = "live"
+	conn.addSubscription(subID, []nostr.Filter{{Kinds: []int{1111}}})
+	if conn.eventChan == nil {
+		t.Fatal("eventChan is nil; dispatcher loop never started")
+	}
+
+	matching := &nostr.Event{ID: strings.Repeat("a", 64), Kind: 1111, Content: "live reply"}
+	nonMatching := &nostr.Event{ID: strings.Repeat("b", 64), Kind: 2104, Content: "thought, not a reply"}
+
+	conn.eventChan <- nonMatching
+	conn.eventChan <- matching
+
+	// The matching event must arrive as ["EVENT", subID, event]. The
+	// non-matching event must not arrive at all, so the first frame read
+	// must be the matching one.
+	_ = client.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, raw, err := client.ReadMessage()
+	if err != nil {
+		t.Fatalf("reading live EVENT from client: %v", err)
+	}
+	var frame []json.RawMessage
+	if err := json.Unmarshal(raw, &frame); err != nil {
+		t.Fatalf("live frame is not a JSON array: %v (%s)", err, raw)
+	}
+	if len(frame) != 3 {
+		t.Fatalf("live frame has %d elements, want 3: %s", len(frame), raw)
+	}
+	var msgType, gotSubID string
+	if err := json.Unmarshal(frame[0], &msgType); err != nil || msgType != "EVENT" {
+		t.Fatalf("live frame type = %q (err %v), want EVENT: %s", msgType, err, raw)
+	}
+	if err := json.Unmarshal(frame[1], &gotSubID); err != nil || gotSubID != subID {
+		t.Fatalf("live frame subID = %q (err %v), want %q: %s", gotSubID, err, subID, raw)
+	}
+	var delivered nostr.Event
+	if err := json.Unmarshal(frame[2], &delivered); err != nil {
+		t.Fatalf("live frame event does not decode: %v", err)
+	}
+	if delivered.ID != matching.ID {
+		t.Fatalf("delivered event ID = %s, want matching event %s (non-matching event leaked or matching event lost)", delivered.ID, matching.ID)
+	}
 }
 
 // testContext returns a background-derived context for a test connection.
