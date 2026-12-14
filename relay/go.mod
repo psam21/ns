@@ -4,7 +4,7 @@ go 1.26.10
 
 require (
 	github.com/btcsuite/btcd/btcec/v2 v2.5.1
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.16
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/gorilla/websocket v1.5.3
 	github.com/jackc/pgx/v5 v5.13.0
