@@ -14,9 +14,9 @@
     "dayjs": "^1.11.23",
     "mime-types": "^3.0.2",
     "nanoid": "^6.0.2",
-    "ra-data-simple-rest": "^5.15.7",
+    "ra-data-simple-rest": "^5.15.8",
     "react": "^19.3.1",
-    "react-admin": "^5.15.7",
+    "react-admin": "^5.15.8",
     "react-dom": "^19.3.1",
     "react-query": "^3.39.3"
   },
@@ -27,7 +27,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "pnpm": {
     "overrides": {
