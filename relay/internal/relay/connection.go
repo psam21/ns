@@ -1294,8 +1294,17 @@ func (c *WsConnection) handleEvent(ctx context.Context, arr []interface{}) {
 		}
 	}
 
-	// Queue the event for processing
-	if ok := c.node.GetEventProcessor().QueueEvent(evt); !ok {
+	// TLDR events and NIP-09 deletions require durable storage before success.
+	if evt.Kind == 5 || evt.Kind == tldrThoughtKind || isTldrReply(evt) {
+		if err := c.node.GetEventProcessor().ProcessDurableEvent(ctx, evt); err != nil {
+			logger.Error("Event was not confirmed durable before ACK",
+				zap.String("event_id", evt.ID),
+				zap.Int("kind", evt.Kind),
+				zap.Error(err))
+			c.sendOK(evt.ID, false, "error: event not durably stored; retry with the same event ID")
+			return
+		}
+	} else if ok := c.node.GetEventProcessor().QueueEvent(evt); !ok {
 		c.sendOK(evt.ID, false, "server busy, try again")
 		return
 	}

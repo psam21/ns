@@ -3,8 +3,10 @@ package storage
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/psam21/ns/relay/internal/logger"
@@ -60,10 +62,13 @@ func (db *DB) InitializeSchema(ctx context.Context) error {
 	// but slow (~2min on 60K+ rows due to index existence checks).
 	var tableExists bool
 	if err := db.Pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'events')`,
+		`SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'events')`,
 	).Scan(&tableExists); err != nil {
 		logger.Warn("Could not check for existing schema, running full DDL", zap.Error(err))
 	} else if tableExists {
+		if err := db.ensureAdmissionColumn(ctx); err != nil {
+			return err
+		}
 		logger.Info("✅ Database schema already exists, skipping DDL")
 		return nil
 	}
@@ -80,7 +85,68 @@ func (db *DB) InitializeSchema(ctx context.Context) error {
 		}
 	}
 
+	if err := db.ensureAdmissionColumn(ctx); err != nil {
+		return err
+	}
+
 	logger.Info("✅ Database schema initialized successfully")
+	return nil
+}
+
+func (db *DB) ensureAdmissionColumn(ctx context.Context) error {
+	if _, err := db.Pool.Exec(ctx, `ALTER TABLE events ADD COLUMN IF NOT EXISTS admitted_at TIMESTAMPTZ NULL`); err != nil {
+		return fmt.Errorf("failed to ensure event admission timestamp column: %w", err)
+	}
+	if _, err := db.Pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS event_deletions (
+		event_id CHAR(64) NOT NULL,
+		pubkey CHAR(64) NOT NULL,
+		admitted_at TIMESTAMPTZ NULL,
+		PRIMARY KEY (event_id, pubkey)
+	)`); err != nil {
+		return fmt.Errorf("failed to ensure durable deletion tombstones: %w", err)
+	}
+	if _, err := db.Pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS relay_schema_migrations (
+		version INTEGER PRIMARY KEY,
+		applied_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+	)`); err != nil {
+		return fmt.Errorf("failed to ensure relay migration ledger: %w", err)
+	}
+
+	tx, err := db.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to begin TLDR migration: %w", err)
+	}
+	defer func() {
+		if rollbackErr := tx.Rollback(context.Background()); rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {
+			db.recordError(fmt.Errorf("TLDR migration rollback failed: %w", rollbackErr))
+		}
+	}()
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('tldr-admission-migration-v1'))`); err != nil {
+		return fmt.Errorf("failed to lock TLDR migration: %w", err)
+	}
+	var applied bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM relay_schema_migrations WHERE version = 1)`).Scan(&applied); err != nil {
+		return fmt.Errorf("failed to check TLDR migration version: %w", err)
+	}
+	if !applied {
+		started := time.Now()
+		// Historical requests are author-scoped; no admission timestamp can be inferred.
+		if _, err := tx.Exec(ctx, `INSERT INTO event_deletions (event_id, pubkey)
+			SELECT tag->>1, pubkey FROM events
+			CROSS JOIN LATERAL jsonb_array_elements(tags) AS tag
+			WHERE kind = 5 AND tag->>0 = 'e' AND tag->>1 ~ '^[a-f0-9]{64}$'
+			ON CONFLICT DO NOTHING`); err != nil {
+			return fmt.Errorf("failed to preserve existing deletion requests: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO relay_schema_migrations (version) VALUES (1)`); err != nil {
+			return fmt.Errorf("failed to record TLDR migration: %w", err)
+		}
+		logger.Info("Applied TLDR deletion tombstone migration",
+			zap.Duration("duration", time.Since(started)))
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("failed to commit TLDR migration: %w", err)
+	}
 	return nil
 }
 

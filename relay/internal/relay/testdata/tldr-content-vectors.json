@@ -1,0 +1,105 @@
+[
+  {
+    "name": "plain-words",
+    "text": "A concise thought remains plain text.",
+    "valid": true
+  },
+  {
+    "name": "unicode-whitespace-only",
+    "text": " \t\n ",
+    "valid": false,
+    "code": "content-empty"
+  },
+  {
+    "name": "bare-example-domain",
+    "text": "example.com",
+    "valid": false,
+    "code": "content-has-link"
+  },
+  {
+    "name": "cyrillic-domain",
+    "text": "пример.рф",
+    "valid": false,
+    "code": "content-has-link"
+  },
+  {
+    "name": "cjk-domain",
+    "text": "www.例子.中国",
+    "valid": false,
+    "code": "content-has-link"
+  },
+  {
+    "name": "dotted-identifier-is-link-like",
+    "text": "object.method",
+    "valid": false,
+    "code": "content-has-link"
+  },
+  {
+    "name": "email-address",
+    "text": "name@example.com",
+    "valid": false,
+    "code": "content-has-link"
+  },
+  {
+    "name": "explicit-url",
+    "text": "https://example.com",
+    "valid": false,
+    "code": "content-has-link"
+  },
+  {
+    "name": "non-http-uri",
+    "text": "custom:value",
+    "valid": false,
+    "code": "content-has-link"
+  },
+  {
+    "name": "exactly-210-ascii-graphemes",
+    "repeat": {
+      "text": "a",
+      "count": 210
+    },
+    "valid": true
+  },
+  {
+    "name": "211-ascii-graphemes",
+    "repeat": {
+      "text": "a",
+      "count": 211
+    },
+    "valid": false,
+    "code": "content-too-long"
+  },
+  {
+    "name": "unicode-combining-marks",
+    "repeat": {
+      "text": "é",
+      "count": 210
+    },
+    "valid": true
+  },
+  {
+    "name": "emoji-zwj-sequences",
+    "repeat": {
+      "text": "👨‍👩‍👧‍👦",
+      "count": 210
+    },
+    "valid": true
+  },
+  {
+    "name": "unicode-15-indic-conjunct-segmentation",
+    "repeat": {
+      "text": "क्ष",
+      "count": 105
+    },
+    "valid": true
+  },
+  {
+    "name": "unicode-15-indic-conjunct-over-limit",
+    "repeat": {
+      "text": "क्ष",
+      "count": 106
+    },
+    "valid": false,
+    "code": "content-too-long"
+  }
+]

@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS events (
   id CHAR(64) NOT NULL,
   pubkey CHAR(64) NOT NULL,
   created_at BIGINT NOT NULL,
+  admitted_at TIMESTAMPTZ NULL,
   kind BIGINT NOT NULL,
   tags JSONB NULL,
   content TEXT NULL,

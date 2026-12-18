@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "events": {
+    "thought": {
+      "kind": 2104,
+      "created_at": 1700000000,
+      "tags": [],
+      "content": "A deliberate thought.",
+      "pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "id": "c5dcc8463cdd61133bbbe7de6e1c1573f3b32c22a0c00c8dbc2162e47a393957",
+      "sig": "5c6fa6c34486610812ffbc22170c98a7efd17ad9d4e3184ac60dcf3a66feb4c6af2342ea2b0058778f45d2f35ee03da0c43cfcf82295837f8a67d5626aea1c9e"
+    },
+    "disabledThought": {
+      "kind": 2104,
+      "created_at": 1700000001,
+      "tags": [
+        ["replies", "disabled"]
+      ],
+      "content": "Replies are closed.",
+      "pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "id": "dc23500605a52e4adcec250eb40ca02118d5f05d48e24bfcb5fa1d368343aec4",
+      "sig": "7516fd669a188d918fceb63d6e322c155199b6ac5d7ea41f1c016fc0210f7848404fdd350fbe07454ec9e7057809ed0ca5aa56bfa9ec7f6025453a574dceb32d"
+    },
+    "mentionedThought": {
+      "kind": 2104,
+      "created_at": 1700000003,
+      "tags": [
+        ["p", "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5"],
+        ["replies", "disabled"]
+      ],
+      "content": "A thought mentioning a key.",
+      "pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "id": "50fb54ee33f22fee39e28e344469e2d6e9771f00f44f495bf996833ff9affc25",
+      "sig": "d59dafd05902704dddfcc1ad242dc5fef299371999533c8c2f2bb7cf790d65140ac1ee8fa879fe658cc09726a189237b2b88bf0bbf7c4697590e1a26cd8c26a6"
+    },
+    "directReply": {
+      "kind": 1111,
+      "created_at": 1700000002,
+      "tags": [
+        ["E", "c5dcc8463cdd61133bbbe7de6e1c1573f3b32c22a0c00c8dbc2162e47a393957", "", "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"],
+        ["K", "2104"],
+        ["P", "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"],
+        ["e", "c5dcc8463cdd61133bbbe7de6e1c1573f3b32c22a0c00c8dbc2162e47a393957", "", "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"],
+        ["k", "2104"],
+        ["p", "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"]
+      ],
+      "content": "A direct reply.",
+      "pubkey": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+      "id": "0c1d5505c50a9bfbaeb2043777fd673b22cb048a9d21e7509f518f5b6a24a3e7",
+      "sig": "8797e93e27738cccbfb187c3905d09600282cdeea3780728c00581c9888cb9c75bcd1b55143cbd726d53a347f1216cd4bcc5ed0fc9bf83d8338386c0ba103100"
+    }
+  },
+  "invalidVectors": [
+    {
+      "name": "whitespace-only-content",
+      "base": "thought",
+      "overrides": { "content": " \t\n\u00a0", "tags": null, "kind": null },
+      "repeatContent": null,
+      "expectedCode": "content-empty"
+    },
+    {
+      "name": "over-limit-content",
+      "base": "thought",
+      "overrides": { "content": null, "tags": null, "kind": null },
+      "repeatContent": { "character": "a", "count": 211 },
+      "expectedCode": "content-too-long"
+    },
+    {
+      "name": "link-content",
+      "base": "thought",
+      "overrides": { "content": "example.com", "tags": null, "kind": null },
+      "repeatContent": null,
+      "expectedCode": "content-has-link"
+    },
+    {
+      "name": "unsupported-thought-tag",
+      "base": "thought",
+      "overrides": { "content": null, "tags": [["e", "c5dcc8463cdd61133bbbe7de6e1c1573f3b32c22a0c00c8dbc2162e47a393957"]], "kind": null },
+      "repeatContent": null,
+      "expectedCode": "invalid-tags"
+    },
+    {
+      "name": "nested-reply",
+      "base": "directReply",
+      "overrides": { "content": null, "tags": [["E", "c5dcc8463cdd61133bbbe7de6e1c1573f3b32c22a0c00c8dbc2162e47a393957", "", "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"], ["K", "2104"], ["P", "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"], ["e", "c5dcc8463cdd61133bbbe7de6e1c1573f3b32c22a0c00c8dbc2162e47a393957", "", "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"], ["k", "1111"], ["p", "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"]], "kind": null },
+      "repeatContent": null,
+      "expectedCode": "invalid-tags"
+    },
+    {
+      "name": "tampered-signature",
+      "base": "thought",
+      "overrides": { "content": "Changed without re-signing.", "tags": null, "kind": null },
+      "repeatContent": null,
+      "expectedCode": "invalid-signature"
+    }
+  ]
+}

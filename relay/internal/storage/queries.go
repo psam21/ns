@@ -19,6 +19,8 @@ import (
 	"go.uber.org/zap"
 )
 
+var ErrTldrAdmissionRejected = errors.New("TLDR event admission rejected")
+
 // GetEvents retrieves events based on Nostr filters
 func (db *DB) GetEvents(ctx context.Context, filter nostr.Filter) ([]nostr.Event, error) {
 	// Compile the filter for efficient processing
@@ -485,6 +487,167 @@ func (db *DB) EventExists(ctx context.Context, eventID string) (bool, error) {
 	return exists, err
 }
 
+func (db *DB) IsEventOwnedBy(ctx context.Context, eventID, pubkey string) (bool, error) {
+	var authorized bool
+	err := db.Pool.QueryRow(ctx, `SELECT
+		EXISTS(SELECT 1 FROM events WHERE id=$1 AND pubkey=$2)
+		OR (
+			NOT EXISTS(SELECT 1 FROM events WHERE id=$1)
+			AND EXISTS(SELECT 1 FROM event_deletions WHERE event_id=$1 AND pubkey=$2)
+		)`, eventID, pubkey).Scan(&authorized)
+	if err != nil {
+		return false, fmt.Errorf("failed to verify deletion target owner: %w", err)
+	}
+	return authorized, nil
+}
+
+func (db *DB) GetAdmittedTldrThought(ctx context.Context, eventID string) (nostr.Event, bool, error) {
+	var evt nostr.Event
+	var createdAt int64
+	var admittedAt pgtype.Timestamptz
+	err := db.Pool.QueryRow(ctx,
+		`SELECT id, pubkey, kind, created_at, tags, content, sig, admitted_at
+		 FROM events WHERE id = $1 AND kind = 2104`,
+		eventID,
+	).Scan(&evt.ID, &evt.PubKey, &evt.Kind, &createdAt, &evt.Tags, &evt.Content, &evt.Sig, &admittedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nostr.Event{}, false, nil
+	}
+	if err != nil {
+		return nostr.Event{}, false, fmt.Errorf("failed to retrieve TLDR thought: %w", err)
+	}
+	evt.CreatedAt = nostr.Timestamp(createdAt)
+	return evt, admittedAt.Valid, nil
+}
+
+func (db *DB) IsTldrEventAdmitted(ctx context.Context, eventID string) (bool, error) {
+	var admitted bool
+	err := db.Pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM events WHERE id = $1 AND kind IN (2104, 1111) AND admitted_at IS NOT NULL)`,
+		eventID,
+	).Scan(&admitted)
+	return admitted, err
+}
+
+func (db *DB) IsTldrReference(ctx context.Context, eventID string) (bool, error) {
+	var known bool
+	err := db.Pool.QueryRow(ctx, `SELECT
+		EXISTS(SELECT 1 FROM events WHERE id=$1 AND kind IN (2104, 1111) AND admitted_at IS NOT NULL)
+		OR EXISTS(SELECT 1 FROM event_deletions WHERE event_id=$1 AND admitted_at IS NOT NULL)`,
+		eventID).Scan(&known)
+	return known, err
+}
+
+func (db *DB) InsertTldrEvent(ctx context.Context, evt nostr.Event) (bool, error) {
+	if evt.Kind != 2104 && evt.Kind != 1111 {
+		return false, fmt.Errorf("%w: unsupported kind", ErrTldrAdmissionRejected)
+	}
+	tx, err := db.Pool.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("failed to begin TLDR admission transaction: %w", err)
+	}
+	defer func() {
+		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {
+			db.recordError(fmt.Errorf("rollback failed: %w", rollbackErr))
+		}
+	}()
+	if _, err := tx.Exec(ctx, "SET LOCAL synchronous_commit = on"); err != nil {
+		return false, fmt.Errorf("failed to require durable commit: %w", err)
+	}
+
+	lockedIDs := []string{evt.ID}
+	var parentID, parentAuthor string
+	if evt.Kind == 1111 {
+		for _, tag := range evt.Tags {
+			if len(tag) == 4 && tag[0] == "e" {
+				parentID = tag[1]
+				parentAuthor = tag[3]
+				break
+			}
+		}
+		if parentID == "" {
+			return false, fmt.Errorf("%w: reply is missing its parent event", ErrTldrAdmissionRejected)
+		}
+		lockedIDs = append(lockedIDs, parentID)
+	}
+	sort.Strings(lockedIDs)
+	for i, id := range lockedIDs {
+		if i > 0 && id == lockedIDs[i-1] {
+			continue
+		}
+		var locked bool
+		if err := tx.QueryRow(ctx,
+			`SELECT true FROM (SELECT pg_advisory_xact_lock(hashtext($1))) AS event_lock`,
+			id,
+		).Scan(&locked); err != nil {
+			return false, fmt.Errorf("failed to lock TLDR event admission: %w", err)
+		}
+	}
+
+	var deleted bool
+	if err := tx.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM event_deletions WHERE event_id = $1 AND pubkey = $2)`,
+		evt.ID, evt.PubKey,
+	).Scan(&deleted); err != nil {
+		return false, fmt.Errorf("failed to check TLDR deletion tombstone: %w", err)
+	}
+	if deleted {
+		return false, fmt.Errorf("%w: event has been deleted", ErrTldrAdmissionRejected)
+	}
+
+	if evt.Kind == 1111 {
+		var parentPubkey string
+		var parentTags nostr.Tags
+		err := tx.QueryRow(ctx,
+			`SELECT pubkey, tags FROM events
+			 WHERE id = $1 AND kind = 2104 AND admitted_at IS NOT NULL
+			 FOR SHARE`,
+			parentID,
+		).Scan(&parentPubkey, &parentTags)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, fmt.Errorf("%w: reply parent is not an accepted thought", ErrTldrAdmissionRejected)
+		}
+		if err != nil {
+			return false, fmt.Errorf("failed to verify TLDR reply parent: %w", err)
+		}
+		if !strings.EqualFold(parentPubkey, parentAuthor) {
+			return false, fmt.Errorf("%w: reply parent author does not match", ErrTldrAdmissionRejected)
+		}
+		for _, tag := range parentTags {
+			if len(tag) == 2 && tag[0] == "replies" && tag[1] == "disabled" {
+				return false, fmt.Errorf("%w: replies are disabled for this thought", ErrTldrAdmissionRejected)
+			}
+		}
+	}
+
+	result, err := tx.Exec(ctx,
+		`INSERT INTO events (id, pubkey, created_at, kind, tags, content, sig, admitted_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, clock_timestamp())
+		 ON CONFLICT (id) DO NOTHING`,
+		evt.ID, evt.PubKey, evt.CreatedAt.Time().Unix(),
+		evt.Kind, evt.Tags, evt.Content, evt.Sig)
+	if err != nil {
+		return false, fmt.Errorf("failed to insert TLDR event: %w", err)
+	}
+	inserted := result.RowsAffected() == 1
+	if !inserted {
+		var admitted bool
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS(SELECT 1 FROM events WHERE id = $1 AND kind = $2 AND admitted_at IS NOT NULL)`,
+			evt.ID, evt.Kind,
+		).Scan(&admitted); err != nil {
+			return false, fmt.Errorf("failed to confirm duplicate TLDR event: %w", err)
+		}
+		if !admitted {
+			return false, fmt.Errorf("%w: event ID exists without confirmed admission", ErrTldrAdmissionRejected)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("failed to commit TLDR admission: %w", err)
+	}
+	return inserted, nil
+}
+
 func (db *DB) InsertReplaceableEvent(ctx context.Context, evt nostr.Event) error {
 	// First, delete any existing replaceable event for this pubkey and kind
 	_, err := db.Pool.Exec(ctx,
@@ -559,10 +722,41 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 		return err
 	}
 	defer func() {
-		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil {
+		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {
 			db.recordError(fmt.Errorf("rollback failed: %w", rollbackErr))
 		}
 	}()
+	if _, err := tx.Exec(ctx, "SET LOCAL synchronous_commit = on"); err != nil {
+		return fmt.Errorf("failed to require durable deletion commit: %w", err)
+	}
+
+	sort.Strings(eIDs)
+	for i, id := range eIDs {
+		if i > 0 && id == eIDs[i-1] {
+			continue
+		}
+		var locked bool
+		if err := tx.QueryRow(ctx,
+			`SELECT true FROM (SELECT pg_advisory_xact_lock(hashtext($1))) AS event_lock`,
+			id,
+		).Scan(&locked); err != nil {
+			return fmt.Errorf("failed to lock deletion target %s: %w", id, err)
+		}
+		var authorized bool
+		if err := tx.QueryRow(ctx, `SELECT
+			EXISTS(SELECT 1 FROM events WHERE id=$1 AND pubkey=$2)
+			OR (
+				NOT EXISTS(SELECT 1 FROM events WHERE id=$1)
+				AND EXISTS(SELECT 1 FROM event_deletions WHERE event_id=$1 AND pubkey=$2)
+			)`,
+			id, del.PubKey,
+		).Scan(&authorized); err != nil {
+			return fmt.Errorf("failed to verify deletion ownership: %w", err)
+		}
+		if !authorized {
+			return fmt.Errorf("%w: deletion target is unknown or belongs to another author", ErrTldrAdmissionRejected)
+		}
+	}
 
 	// 1) delete events by "e" tag (referenced by event ID) — only if owned by deleter
 	//
@@ -574,6 +768,12 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 	// 1.3 ms. Converting it to `id IN (...)` would be no faster, and the
 	// membership test is not what makes this query fast.
 	if len(eIDs) > 0 {
+		_, err = tx.Exec(ctx, `INSERT INTO event_deletions (event_id, pubkey, admitted_at)
+			SELECT id, pubkey, admitted_at FROM events WHERE id = ANY($1) AND pubkey = $2
+			ON CONFLICT (event_id, pubkey) DO NOTHING`, eIDs, del.PubKey)
+		if err != nil {
+			return fmt.Errorf("failed to persist deletion tombstones: %w", err)
+		}
 		_, err = tx.Exec(ctx,
 			`DELETE FROM events WHERE id = ANY($1) AND pubkey = $2`,
 			eIDs, del.PubKey)
@@ -594,23 +794,24 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 		if parts[1] != del.PubKey {
 			continue
 		}
+		dTag, err := json.Marshal([][]string{{"d", parts[2]}})
+		if err != nil {
+			return fmt.Errorf("failed to encode addressable deletion tag: %w", err)
+		}
 		_, err = tx.Exec(ctx,
 			`DELETE FROM events WHERE kind = $1 AND pubkey = $2
 			 AND tags @> $3::jsonb AND created_at <= $4`,
-			parts[0], del.PubKey,
-			fmt.Sprintf(`[["d","%s"]]`, parts[2]),
-			del.CreatedAt.Time().Unix())
+			parts[0], del.PubKey, string(dTag), del.CreatedAt.Time().Unix())
 		if err != nil {
-			logger.Warn("NIP-09: Failed to delete addressable event",
-				zap.String("a_tag", tag[1]),
-				zap.Error(err))
+			return fmt.Errorf("failed to delete addressable event %s: %w", tag[1], err)
 		}
 	}
 
 	// 3) insert the deletion event itself
 	_, err = tx.Exec(ctx,
 		`INSERT INTO events (id,pubkey,created_at,kind,tags,content,sig)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+		 VALUES ($1,$2,$3,$4,$5,$6,$7)
+		 ON CONFLICT (id) DO NOTHING`,
 		del.ID, del.PubKey, del.CreatedAt.Time().Unix(),
 		del.Kind, del.Tags, del.Content, del.Sig)
 	if err != nil {
@@ -621,7 +822,6 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 		return err
 	}
 
-	db.Bloom.AddString(del.ID)
 	return nil
 }
 
