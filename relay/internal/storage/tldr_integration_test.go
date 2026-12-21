@@ -78,18 +78,18 @@ func TestTldrDeletionOwnershipAndTombstonePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	foreign := signedTldr(t, nostr.GeneratePrivateKey(), 5, "", nostr.Tags{{"e", event.ID}})
-	if err := db.persistDeletion(t.Context(), foreign); err == nil {
+	if _, err := db.persistDeletion(t.Context(), foreign); err == nil {
 		t.Fatal("storage accepted another author's deletion")
 	}
 	if _, err := db.Pool.Exec(t.Context(),
 		"INSERT INTO event_deletions (event_id,pubkey) VALUES ($1,$2)", event.ID, foreign.PubKey); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.persistDeletion(t.Context(), foreign); err == nil {
+	if _, err := db.persistDeletion(t.Context(), foreign); err == nil {
 		t.Fatal("stale tombstone overrode the live event owner's identity")
 	}
 	deletion := signedTldr(t, key, 5, "", nostr.Tags{{"e", event.ID}})
-	if err := db.persistDeletion(t.Context(), deletion); err != nil {
+	if _, err := db.persistDeletion(t.Context(), deletion); err != nil {
 		t.Fatal(err)
 	}
 	if exists, err := db.EventExists(t.Context(), event.ID); err != nil || exists {
@@ -97,7 +97,7 @@ func TestTldrDeletionOwnershipAndTombstonePostgres(t *testing.T) {
 	}
 	// Removing the signed deletion request must not resurrect its target.
 	deleteRequest := signedTldr(t, key, 5, "", nostr.Tags{{"e", deletion.ID}})
-	if err := db.persistDeletion(t.Context(), deleteRequest); err != nil {
+	if _, err := db.persistDeletion(t.Context(), deleteRequest); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.InsertTldrEvent(t.Context(), event); !errors.Is(err, ErrTldrAdmissionRejected) {
@@ -129,7 +129,7 @@ func TestTldrReplyParentAndDeletionPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	deletion := signedTldr(t, key, 5, "", nostr.Tags{{"e", parent.ID}})
-	if err := db.persistDeletion(t.Context(), deletion); err != nil {
+	if _, err := db.persistDeletion(t.Context(), deletion); err != nil {
 		t.Fatal(err)
 	}
 	if exists, err := db.EventExists(t.Context(), reply.ID); err != nil || !exists {
@@ -359,5 +359,68 @@ func TestTldrDeletionRollsBackOnPersistenceFailure(t *testing.T) {
 	var tombstone bool
 	if err := db.Pool.QueryRow(t.Context(), "SELECT EXISTS(SELECT 1 FROM event_deletions WHERE event_id=$1)", event.ID).Scan(&tombstone); err != nil || tombstone {
 		t.Fatalf("failed deletion left a tombstone: %v %v", tombstone, err)
+	}
+}
+
+func TestTldrUpgradeSkipsMalformedHistoricalTags(t *testing.T) {
+	pool := testutil.Postgres(t)
+	db := &DB{Pool: pool, Bloom: bloom.New(1000, 3), state: DBStateConnected}
+	if _, err := pool.Exec(t.Context(), `CREATE TABLE events (id TEXT PRIMARY KEY, pubkey TEXT NOT NULL, kind BIGINT, tags JSONB)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO events VALUES
+		('old-null', repeat('a', 64), 5, 'null'::jsonb),
+		('old-object', repeat('a', 64), 5, '{}'::jsonb),
+		('valid', repeat('a', 64), 5, jsonb_build_array(jsonb_build_array('e', repeat('b', 64))))`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.InitializeSchema(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM event_deletions").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("expected exactly one historical deletion, got %d (%v)", count, err)
+	}
+}
+
+func TestTldrRestartDoesNotBlockOnEventReaders(t *testing.T) {
+	db := tldrTestDB(t)
+	reader, err := db.Pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Rollback(context.Background())
+	if _, err := reader.Exec(t.Context(), "LOCK TABLE events IN ACCESS SHARE MODE"); err != nil {
+		t.Fatal(err)
+	}
+	// A second startup must not repeat ALTER TABLE against a populated relay.
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if err := db.InitializeSchema(ctx); err != nil {
+		t.Fatalf("restart with an ordinary reader: %v", err)
+	}
+}
+
+func TestTldrAcknowledgedRetriesDoNotRebroadcast(t *testing.T) {
+	db := tldrTestDB(t)
+	db.eventDispatcher = NewEventDispatcher(db)
+	t.Cleanup(db.eventDispatcher.Stop)
+	processor := NewEventProcessor(t.Context(), db, 1)
+	t.Cleanup(processor.Shutdown)
+	key := nostr.GeneratePrivateKey()
+	thought := signedTldr(t, key, 2104, "Only once", nostr.Tags{})
+	deletion := signedTldr(t, key, 5, "", nostr.Tags{{"e", thought.ID}})
+	for _, event := range []nostr.Event{thought, deletion} {
+		for range 2 {
+			if err := processor.ProcessDurableEvent(t.Context(), event); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if n := len(db.eventDispatcher.eventBuffer); n != 1 {
+			t.Fatalf("kind %d queued %d notifications for a single committed event", event.Kind, n)
+		}
+		if delivered := <-db.eventDispatcher.eventBuffer; delivered.ID != event.ID {
+			t.Fatalf("wrong live event: %s", delivered.ID)
+		}
 	}
 }

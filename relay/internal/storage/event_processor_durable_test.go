@@ -36,9 +36,9 @@ func (s *fakeDurableEventStore) InsertTldrEvent(ctx context.Context, _ nostr.Eve
 	return s.inserted, s.insertErr
 }
 
-func (s *fakeDurableEventStore) persistDeletion(context.Context, nostr.Event) error {
+func (s *fakeDurableEventStore) persistDeletion(context.Context, nostr.Event) (bool, error) {
 	s.deleteCalls++
-	return s.deletionErr
+	return s.inserted, s.deletionErr
 }
 
 func (s *fakeDurableEventStore) EventExists(context.Context, string) (bool, error) {

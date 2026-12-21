@@ -702,7 +702,8 @@ func (db *DB) InsertAddressableEvent(ctx context.Context, evt nostr.Event) error
 	return err
 }
 
-func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
+// persistDeletion reports whether this transaction stored a new signed request.
+func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) (bool, error) {
 	var eIDs []string
 	var aTags []nostr.Tag
 	for _, t := range del.Tags {
@@ -714,12 +715,12 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 		}
 	}
 	if len(eIDs) == 0 && len(aTags) == 0 {
-		return errors.New("deletion event without e or a tags")
+		return false, errors.New("deletion event without e or a tags")
 	}
 
 	tx, err := db.Pool.Begin(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() {
 		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {
@@ -727,7 +728,7 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 		}
 	}()
 	if _, err := tx.Exec(ctx, "SET LOCAL synchronous_commit = on"); err != nil {
-		return fmt.Errorf("failed to require durable deletion commit: %w", err)
+		return false, fmt.Errorf("failed to require durable deletion commit: %w", err)
 	}
 
 	sort.Strings(eIDs)
@@ -740,7 +741,7 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 			`SELECT true FROM (SELECT pg_advisory_xact_lock(hashtext($1))) AS event_lock`,
 			id,
 		).Scan(&locked); err != nil {
-			return fmt.Errorf("failed to lock deletion target %s: %w", id, err)
+			return false, fmt.Errorf("failed to lock deletion target %s: %w", id, err)
 		}
 		var authorized bool
 		if err := tx.QueryRow(ctx, `SELECT
@@ -751,10 +752,10 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 			)`,
 			id, del.PubKey,
 		).Scan(&authorized); err != nil {
-			return fmt.Errorf("failed to verify deletion ownership: %w", err)
+			return false, fmt.Errorf("failed to verify deletion ownership: %w", err)
 		}
 		if !authorized {
-			return fmt.Errorf("%w: deletion target is unknown or belongs to another author", ErrTldrAdmissionRejected)
+			return false, fmt.Errorf("%w: deletion target is unknown or belongs to another author", ErrTldrAdmissionRejected)
 		}
 	}
 
@@ -772,13 +773,13 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 			SELECT id, pubkey, admitted_at FROM events WHERE id = ANY($1) AND pubkey = $2
 			ON CONFLICT (event_id, pubkey) DO NOTHING`, eIDs, del.PubKey)
 		if err != nil {
-			return fmt.Errorf("failed to persist deletion tombstones: %w", err)
+			return false, fmt.Errorf("failed to persist deletion tombstones: %w", err)
 		}
 		_, err = tx.Exec(ctx,
 			`DELETE FROM events WHERE id = ANY($1) AND pubkey = $2`,
 			eIDs, del.PubKey)
 		if err != nil {
-			return err
+			return false, err
 		}
 	}
 
@@ -796,33 +797,33 @@ func (db *DB) persistDeletion(ctx context.Context, del nostr.Event) error {
 		}
 		dTag, err := json.Marshal([][]string{{"d", parts[2]}})
 		if err != nil {
-			return fmt.Errorf("failed to encode addressable deletion tag: %w", err)
+			return false, fmt.Errorf("failed to encode addressable deletion tag: %w", err)
 		}
 		_, err = tx.Exec(ctx,
 			`DELETE FROM events WHERE kind = $1 AND pubkey = $2
 			 AND tags @> $3::jsonb AND created_at <= $4`,
 			parts[0], del.PubKey, string(dTag), del.CreatedAt.Time().Unix())
 		if err != nil {
-			return fmt.Errorf("failed to delete addressable event %s: %w", tag[1], err)
+			return false, fmt.Errorf("failed to delete addressable event %s: %w", tag[1], err)
 		}
 	}
 
-	// 3) insert the deletion event itself
-	_, err = tx.Exec(ctx,
+	// A retry may confirm the same deletion without creating a new event.
+	result, err := tx.Exec(ctx,
 		`INSERT INTO events (id,pubkey,created_at,kind,tags,content,sig)
 		 VALUES ($1,$2,$3,$4,$5,$6,$7)
 		 ON CONFLICT (id) DO NOTHING`,
 		del.ID, del.PubKey, del.CreatedAt.Time().Unix(),
 		del.Kind, del.Tags, del.Content, del.Sig)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return err
+		return false, err
 	}
 
-	return nil
+	return result.RowsAffected() == 1, nil
 }
 
 // persistVanish deletes ALL events from a pubkey (NIP-62 Request to Vanish).

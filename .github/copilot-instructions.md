@@ -102,71 +102,79 @@ node --check web/static/script.js
 ./web/static/test/run_dashboard_e2e.sh   # dashboard E2E suite (issue #131)
 ```
 
-### TLDR Town admission draft (ref psam21/tldr-town#10)
+### TLDR Town thoughts and replies (ref psam21/tldr-town#10)
 
-This branch is not release-ready and does not authorize deployment. Kinds
-2104 and TLDR-thread 1111 use signature, text and exact tag checks, followed
-by synchronous PostgreSQL admission. Other NIP-22 comments retain the general
-relay path. Referenced admitted events and tombstones determine TLDR scope;
-false `K`/`k` claims cannot bypass it. Admission also checks parent visibility,
-ownership and reply policy, rechecking persisted parent state transactionally.
+The relay accepts standalone kind 2104 thoughts and direct kind 1111 replies.
+Both require a valid signature and nonblank content of at most 210 Unicode
+grapheme clusters. Links and email addresses are excluded. A thought can
+mention up to three distinct pubkeys and disable replies. The reply's root
+and parent tags must identify the same visible, accepted, reply-enabled
+thought and its author. A reply to a reply is ineligible. Other NIP-22
+comments retain the general relay path.
 
-The durable path requires synchronous PostgreSQL commit before `OK true`;
-queue insertion and Bloom membership are not evidence. One bounded three-second
-write is followed, on uncertain failure, by at most one one-second database
-confirmation. Nonblocking notification does not delay ACK. Local integration
-tests observe the real handler blocked inside PostgreSQL before checking the
-WebSocket ACK and independently reading committed rows.
+#### Publishing and recovery
 
-Startup adds nullable `events.admitted_at` and owner-scoped `event_deletions`.
-The historical tombstone backfill is recorded in `relay_schema_migrations` and
-runs once under a PostgreSQL advisory lock, not on every process start. Its
-duration is logged when applied; no production-scale or production-data cost
-has been measured.
-Historical events/deletion references retain unknown admission time; migration
-never backdates credit. New admissions use PostgreSQL `clock_timestamp()` at
-insert, after lock acquisition. Deletion atomically preserves that timestamp
-in a tombstone, removes the owned target and stores the signed request.
-Deleting a deletion request cannot remove the target's tombstone. Startup
-backfill is transactionally idempotent.
-NIP-09 ownership checks run before duplicate success and may authorize a
-repeated request from its owner using the tombstone. A live event row always
-takes precedence over conflicting legacy tombstones.
+- Match the four-element NIP-20 `OK` to the exact signed event ID. The relay
+  confirms PostgreSQL persistence before returning success for TLDR events
+  and **all kind 5 deletion requests**. It allows three seconds for a write
+  and one extra second to confirm an uncertain outcome.
+- If the connection drops before the ACK, keep the signed event. Reconnect,
+  query by ID and retry that identical event as needed. An accepted retry
+  keeps the original acceptance time and does not notify subscribers again.
+  A full live buffer can drop a notification, so reconcile with a fresh REQ.
+- PostgreSQL records `events.admitted_at` at insert after taking the event
+  locks. An author's signed `created_at` still controls ordering. The server
+  timestamp stays internal. The WebSocket ACK has no additional field.
+  Streak credit needs a separately agreed read mechanism in
+  psam21/tldr-town#3 and #32.
+- A kind 5 request for an event ID preserves the target ID, author and
+  original admission time in `event_deletions` in the transaction that
+  removes the owned row and saves the deletion request. An owner may retry.
+  Replaying a removed TLDR event fails even after the deletion request is
+  itself deleted. A reply committed before removal of its parent may remain
+  stored. Later replies to that parent fail.
 
-There is no verified mixed-version writer rollout. The previous relay path
-acknowledges deletions after queueing and does not create these tombstones.
-Drain/stop every old writer before accepting TLDR events with this version.
-Rollback may restore the old binary only while retaining the additive column,
-tombstone table and migration ledger; the old binary will not provide TLDR
-admission semantics. The operator must review the owned-host rollout and
-rollback sequence before any deployment.
+#### First upgrade and rollback
 
-Run isolated tests with `TLDR_TEST_DATABASE_URL` pointing only to a task-owned
-local PostgreSQL instance; tests create and clean individual schemas, not the
-database. Missing/nonlocal URLs fail rather than skip:
+1. Check the backup and the database role's ability to alter the events table
+   and create tables. Stop other writers before restarting the single relay
+   service. Old writers queue deletions without recording the deletion history.
+2. On first startup the relay adds the nullable column and creates
+   `event_deletions` and `relay_schema_migrations`. No manual SQL is needed.
+   A PostgreSQL advisory lock serializes the one-time scan of existing kind 5
+   event references. Only valid ID references are copied. Historical admission
+   times stay unknown. Startup leaves existing events in place.
+3. Check the first startup log for `Applied TLDR deletion tombstone migration`
+   and confirm readiness before allowing writes. The duration depends on the
+   database. The deployment script rolls back if its readiness check fails.
+4. If rollback is required, stop the new writer before restoring the previous
+   binary. Retain the column and both tables. Keep TLDR publishing paused.
+   The old binary lacks the new persistence guarantees. Reconcile any deletion
+   activity during rollback before reopening TLDR writes because a completed
+   migration does not repeat its historical scan.
+
+#### Verification
+
+Run the storage and relay tests from `relay/` with `TLDR_TEST_DATABASE_URL`
+pointing to a disposable local PostgreSQL instance. Tests create and clean
+individual schemas.
 
 ```bash
 set -euo pipefail
-mkdir -p ../temp
+mkdir -p ../.tmp
 go test -race -tags=integration ./internal/relay ./internal/storage -count=1 \
-  2>&1 | tee ../temp/tldr-postgres.log
+  2>&1 | tee ../.tmp/tldr-postgres.log
 ```
 
-CI adds PostgreSQL 16 coverage. Keep both canonical snapshots aligned with
-TLDR Town's `protocol/vectors/tldr-event-vectors.json` and
-`protocol/vectors/tldr-content-vectors.json`. The content corpus pins
-Unicode 15.0 grapheme behavior, rejects explicit schemes and email-shaped
-strings, and treats Unicode dotted labels with a multi-letter suffix as
-link-like (including ambiguous `object.method`). This intentionally favors
-consistent no-link enforcement over a changeable TLD allowlist. The shared
-corpus covers representative text, not every possible Unicode string; do not
-claim universal parity from it.
+CI uses PostgreSQL 16. The integration suite checks commit ordering,
+ownership, competing replies and deletions, restart locks and the one-time
+migration. The synthetic 100,000-reference test does not predict production
+startup time. Local text vectors are regression cases only.
 
-Storage integration tests also serialize reply admission and parent deletion
-in both orders using observed PostgreSQL advisory-lock waits: a reply that wins
-may remain stored after its parent is deleted; one that follows the committed
-deletion is rejected. This does not claim that replies are transactionally
-removed or that operators can force global deletion.
+Run `NS_TEST_TLDR=1 npm test` in `relay/tests/wss` with the loopback TLS
+configuration in that directory's README. Verify signed event IDs,
+live delivery, reconnect, privacy, deletion and retry behavior. A client
+can observe these outcomes but cannot establish database commit ordering.
 
 The `gofmt` check is a CI gate (`fmt` job). 25 Go files had drifted out of
 compliance invisibly, which means a real formatting error in a new change

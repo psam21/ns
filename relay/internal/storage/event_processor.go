@@ -27,7 +27,7 @@ type EventProcessor struct {
 
 type durableEventStore interface {
 	InsertTldrEvent(context.Context, nostr.Event) (bool, error)
-	persistDeletion(context.Context, nostr.Event) error
+	persistDeletion(context.Context, nostr.Event) (bool, error)
 	EventExists(context.Context, string) (bool, error)
 	IsTldrEventAdmitted(context.Context, string) (bool, error)
 }
@@ -123,7 +123,7 @@ func (ep *EventProcessor) ProcessDurableEvent(ctx context.Context, evt nostr.Eve
 	var err error
 	processCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	if evt.Kind == 5 {
-		err = ep.durableStore.persistDeletion(processCtx, evt)
+		inserted, err = ep.durableStore.persistDeletion(processCtx, evt)
 	} else {
 		inserted, err = ep.durableStore.InsertTldrEvent(processCtx, evt)
 	}
@@ -148,13 +148,14 @@ func (ep *EventProcessor) ProcessDurableEvent(ctx context.Context, evt nostr.Eve
 		if !confirmed {
 			return fmt.Errorf("durable admission failed: %w", err)
 		}
-		inserted = false
+		// A confirmation establishes durability, not that this call inserted it.
+		return nil
 	}
-
-	// This path deliberately bypasses the probabilistic, worker-owned Bloom filter.
-	if inserted {
-		metrics.IncrementStoredEvents()
+	// A retry gets a positive ACK without another notification or counter bump.
+	if !inserted {
+		return nil
 	}
+	metrics.IncrementStoredEvents()
 	if ep.db.eventDispatcher != nil {
 		select {
 		case ep.db.eventDispatcher.eventBuffer <- &evt:
@@ -199,7 +200,7 @@ func (ep *EventProcessor) processEvents(ctx context.Context) {
 				case nips.IsVanishEvent(evt):
 					err = ep.db.persistVanish(ctx, evt)
 				case nips.IsDeletionEvent(evt):
-					err = ep.db.persistDeletion(ctx, evt)
+					_, err = ep.db.persistDeletion(ctx, evt)
 				case nips.IsReplaceable(evt.Kind):
 					err = ep.db.InsertReplaceableEvent(ctx, evt)
 				case nips.IsAddressable(evt):

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 	"github.com/psam21/ns/relay/internal/logger"
 	"github.com/psam21/ns/relay/internal/metrics"
 	"github.com/psam21/ns/relay/internal/relay/nips"
+	"github.com/psam21/ns/relay/internal/storage"
 	"go.uber.org/zap"
 	"golang.org/x/time/rate"
 )
@@ -1286,11 +1288,15 @@ func (c *WsConnection) handleEvent(ctx context.Context, arr []interface{}) {
 	// TLDR events and NIP-09 deletions require durable storage before success.
 	if evt.Kind == 5 || evt.Kind == tldrThoughtKind || isTldrReply(evt) {
 		if err := c.node.GetEventProcessor().ProcessDurableEvent(ctx, evt); err != nil {
+			if stderrors.Is(err, storage.ErrTldrAdmissionRejected) {
+				c.sendOK(evt.ID, false, "blocked: event or referenced target is no longer eligible")
+				return
+			}
 			logger.Error("Event was not confirmed durable before ACK",
 				zap.String("event_id", evt.ID),
 				zap.Int("kind", evt.Kind),
 				zap.Error(err))
-			c.sendOK(evt.ID, false, "error: event not durably stored; retry with the same event ID")
+			c.sendOK(evt.ID, false, "error: unable to confirm storage, retry the identical signed event")
 			return
 		}
 	} else if ok := c.node.GetEventProcessor().QueueEvent(evt); !ok {
