@@ -270,16 +270,14 @@ type WsConnection struct {
 	pingTicker *time.Ticker
 
 	subMu         sync.RWMutex
-	subscriptions map[string][]nostr.Filter
+	subscriptions map[string]*subscription
 
 	writeMu        sync.Mutex
 	closeMu        sync.Once
 	limiter        *rate.Limiter
 	requestLimiter *rate.Limiter
 	isClosed       atomic.Bool
-	// metricsDecremented guards the one-shot metrics teardown in Close so a
-	// double Close cannot decrement the connection and subscription gauges
-	// twice.
+	// metricsDecremented protects the active connection gauge.
 	metricsDecremented atomic.Bool
 	closeReason        string
 
@@ -287,7 +285,8 @@ type WsConnection struct {
 	backpressureChan   chan struct{} // Channel for backpressure handling
 
 	// Event dispatcher integration
-	clientID    string
+	clientID string
+	// Protected by subMu. Each dispatcher loop owns the channel it started with.
 	eventChan   chan *nostr.Event
 	eventCtx    context.Context
 	eventCancel context.CancelFunc
@@ -374,7 +373,7 @@ func NewWsConnection(
 		maxLifetime:      24 * time.Hour, // Maximum connection lifetime
 		startTime:        time.Now(),
 		lastActivity:     time.Now(),
-		subscriptions:    make(map[string][]nostr.Filter),
+		subscriptions:    make(map[string]*subscription),
 		pingTicker:       time.NewTicker(15 * time.Second),
 		limiter:          limiter,
 		requestLimiter:   requestLimiter,
@@ -463,7 +462,7 @@ func (c *WsConnection) RemoteAddr() string {
 
 // SendMessage handles backpressure and rate limiting
 func (c *WsConnection) SendMessage(msg []byte) {
-	c.sendMessageInternal(msg, true)
+	c.sendMessageInternal(context.Background(), msg, true)
 }
 
 // requestLimiterApplies reports whether an inbound command should be charged
@@ -494,12 +493,12 @@ func requestLimiterApplies(cmdType string) bool {
 
 // SendMessageNoRateLimit sends a message without rate limiting (for subscription responses)
 func (c *WsConnection) SendMessageNoRateLimit(msg []byte) {
-	c.sendMessageInternal(msg, false)
+	c.sendMessageInternal(context.Background(), msg, false)
 }
 
 // sendMessageInternal handles the actual message sending with optional rate limiting
-func (c *WsConnection) sendMessageInternal(msg []byte, applyRateLimit bool) {
-	if c.isClosed.Load() {
+func (c *WsConnection) sendMessageInternal(ctx context.Context, msg []byte, applyRateLimit bool) {
+	if c.isClosed.Load() || ctx.Err() != nil {
 		return
 	}
 
@@ -527,10 +526,18 @@ func (c *WsConnection) sendMessageInternal(msg []byte, applyRateLimit bool) {
 		return
 	}
 
+	// Close writes a control frame under writeMu. Release the lock first.
 	c.writeMu.Lock()
-	defer c.writeMu.Unlock()
+	closeAfterWrite := false
+	defer func() {
+		c.writeMu.Unlock()
+		if closeAfterWrite {
+			c.Close()
+		}
+	}()
 
-	if c.isClosed.Load() {
+	// A queued EVENT or EOSE may belong to a closed or replaced REQ.
+	if c.isClosed.Load() || ctx.Err() != nil {
 		return
 	}
 
@@ -550,7 +557,7 @@ func (c *WsConnection) sendMessageInternal(msg []byte, applyRateLimit bool) {
 				zap.String("client", c.RemoteAddr()),
 				zap.String("real_client_ip", c.realClientIP))
 			metrics.IncrementErrorCount()
-			c.Close()
+			closeAfterWrite = true
 		}
 		return
 	}
@@ -563,7 +570,8 @@ func (c *WsConnection) sendMessageInternal(msg []byte, applyRateLimit bool) {
 	if err := c.ws.WriteMessage(websocket.TextMessage, msg); err != nil {
 		logger.Error("Failed to write message", zap.Error(err))
 		metrics.IncrementErrorCount()
-		c.Close()
+		closeAfterWrite = true
+		return
 	}
 
 	// Update metrics
@@ -573,6 +581,10 @@ func (c *WsConnection) sendMessageInternal(msg []byte, applyRateLimit bool) {
 
 // sendMessage marshals a top-level array like ["NOTICE", "xyz"] or ["CLOSED", subID, reason].
 func (c *WsConnection) sendMessage(msgType string, args ...interface{}) {
+	c.sendFrame(context.Background(), msgType, args...)
+}
+
+func (c *WsConnection) sendFrame(ctx context.Context, msgType string, args ...interface{}) {
 	data := append([]interface{}{msgType}, args...)
 	raw, err := json.Marshal(data)
 	if err != nil {
@@ -580,12 +592,7 @@ func (c *WsConnection) sendMessage(msgType string, args ...interface{}) {
 		return
 	}
 
-	// Bypass rate limiting for EVENT and COUNT responses (subscription data)
-	if msgType == "EVENT" || msgType == "COUNT" {
-		c.SendMessageNoRateLimit(raw)
-	} else {
-		c.SendMessage(raw)
-	}
+	c.sendMessageInternal(ctx, raw, msgType != "EVENT" && msgType != "COUNT")
 }
 
 // sendNotice is a convenience for sending ["NOTICE", <message>].
@@ -610,14 +617,11 @@ func (c *WsConnection) sendOK(eventID string, accepted bool, message string) {
 //   - ["finish"]: relay has sent every stored event matching the subscription's filters
 //   - ["more"]: relay holds more matching stored events than it has sent
 //   - [] or omitted: legacy behavior
-func (c *WsConnection) sendEOSE(subID string, hints ...string) {
+func (c *WsConnection) sendEOSE(ctx context.Context, subID string, hints ...string) {
 	if len(hints) > 0 {
-		// NIP-67 EOSE with hints
-		msg := []interface{}{"EOSE", subID, hints}
-		data, _ := json.Marshal(msg)
-		c.SendMessage(data)
+		c.sendFrame(ctx, "EOSE", subID, hints)
 	} else {
-		c.sendMessage("EOSE", subID)
+		c.sendFrame(ctx, "EOSE", subID)
 	}
 }
 
@@ -847,8 +851,8 @@ func (c *WsConnection) HandleMessages(ctx context.Context, cfg config.RelayConfi
 	}
 }
 
-// processDispatcherEvents handles real-time events from the event dispatcher
-func (c *WsConnection) processDispatcherEvents() {
+// Keep the original channel even if CLOSE races with goroutine startup.
+func (c *WsConnection) processDispatcherEvents(eventChan <-chan *nostr.Event) {
 	defer func() {
 		if r := recover(); r != nil {
 			logger.Error("Recovered from panic in processDispatcherEvents",
@@ -856,7 +860,7 @@ func (c *WsConnection) processDispatcherEvents() {
 				zap.String("client", c.RemoteAddr()))
 		}
 	}()
-	if c.eventChan == nil {
+	if eventChan == nil {
 		return
 	}
 
@@ -864,7 +868,7 @@ func (c *WsConnection) processDispatcherEvents() {
 		select {
 		case <-c.eventCtx.Done():
 			return
-		case event := <-c.eventChan:
+		case event := <-eventChan:
 			if event == nil {
 				return // Channel closed
 			}
@@ -874,22 +878,29 @@ func (c *WsConnection) processDispatcherEvents() {
 				return
 			}
 
-			// Check if any subscription matches this event
+			if !c.canReadEvent(event) {
+				continue
+			}
+			// A write can close the connection and take subMu again. Only
+			// collect matches under the lock, then write after releasing it.
+			var matches []*subscription
 			c.subMu.RLock()
-			for subID, filters := range c.subscriptions {
-				for _, filter := range filters {
+			if c.eventChan != eventChan {
+				c.subMu.RUnlock()
+				return // Discard a previous registration's buffered events.
+			}
+			for _, sub := range c.subscriptions {
+				for _, filter := range sub.filters {
 					if c.eventMatchesFilter(event, filter) {
-						// Send event to client
-						c.sendMessage("EVENT", subID, event)
-						logger.Debug("Sent real-time event to client",
-							zap.String("sub_id", subID),
-							zap.String("event_id", event.ID),
-							zap.String("client", c.RemoteAddr()))
-						break // Only send once per subscription
+						matches = append(matches, sub)
+						break
 					}
 				}
 			}
 			c.subMu.RUnlock()
+			for _, sub := range matches {
+				c.sendFrame(sub.ctx, "EVENT", sub.id, event)
+			}
 		}
 	}
 }
@@ -945,6 +956,10 @@ func (c *WsConnection) eventMatchesFilter(event *nostr.Event, filter nostr.Filte
 
 	// Check until
 	if filter.Until != nil && event.CreatedAt > *filter.Until {
+		return false
+	}
+
+	if filter.Search != "" && !strings.Contains(strings.ToLower(event.Content), strings.ToLower(filter.Search)) {
 		return false
 	}
 
@@ -1014,15 +1029,12 @@ func (c *WsConnection) Close() {
 			c.eventCancel()
 		}
 
-		// Unregister from event dispatcher
-		if eventDispatcher := c.node.GetEventDispatcher(); eventDispatcher != nil && c.clientID != "" {
-			eventDispatcher.RemoveClient(c.clientID)
-		}
-
-		// Clear any subscriptions
 		c.subMu.Lock()
-		oldSubs := len(c.subscriptions)
-		c.subscriptions = make(map[string][]nostr.Filter)
+		c.unsubscribeDispatcher()
+		for range c.subscriptions {
+			metrics.DecrementActiveSubscriptions()
+		}
+		clear(c.subscriptions)
 		c.subMu.Unlock()
 
 		// Clean up NIP-77 negentropy sessions
@@ -1032,7 +1044,6 @@ func (c *WsConnection) Close() {
 
 		// Update metrics - only decrement once
 		if !c.metricsDecremented.Swap(true) {
-			metrics.ActiveSubscriptions.Sub(float64(oldSubs))
 			metrics.DecrementActiveConnections()
 		}
 
@@ -1153,12 +1164,7 @@ func (c *WsConnection) HasSubscription(subID string) bool {
 	return ok
 }
 
-// subscribeDispatcher registers the connection with the event
-// dispatcher and starts the read loop, if not already subscribed.
-// Caller must hold c.subMu (write) OR have c.eventChan already
-// guaranteed non-nil. The first subscription added to a connection
-// triggers the subscribe; the last removed triggers the unsubscribe
-// (issue #96).
+// subscribeDispatcher registers the first subscription under subMu.
 func (c *WsConnection) subscribeDispatcher() {
 	if c.eventChan != nil {
 		return
@@ -1168,7 +1174,7 @@ func (c *WsConnection) subscribeDispatcher() {
 		return
 	}
 	c.eventChan = ed.AddClient(c.clientID)
-	go c.processDispatcherEvents()
+	go c.processDispatcherEvents(c.eventChan)
 }
 
 // unsubscribeDispatcher removes the connection from the dispatcher if
@@ -1186,29 +1192,12 @@ func (c *WsConnection) unsubscribeDispatcher() {
 // AddSubscription adds a new subscription. The first subscription on
 // a connection registers it with the event dispatcher.
 func (c *WsConnection) AddSubscription(subID string, filters []nostr.Filter) {
-	c.subMu.Lock()
-	defer c.subMu.Unlock()
-	first := len(c.subscriptions) == 0
-	c.subscriptions[subID] = filters
-	if first {
-		c.subscribeDispatcher()
-	}
-	metrics.IncrementActiveSubscriptions()
+	c.addSubscription(subID, filters)
 }
 
-// RemoveSubscription removes a subscription. The last subscription
-// on a connection unregisters it from the event dispatcher.
+// RemoveSubscription unregisters the dispatcher after the last subscription.
 func (c *WsConnection) RemoveSubscription(subID string) {
-	c.subMu.Lock()
-	defer c.subMu.Unlock()
-	if _, exists := c.subscriptions[subID]; !exists {
-		return
-	}
-	delete(c.subscriptions, subID)
-	metrics.DecrementActiveSubscriptions()
-	if len(c.subscriptions) == 0 {
-		c.unsubscribeDispatcher()
-	}
+	c.removeSubscription(subID)
 }
 
 // handleEvent processes EVENT commands
@@ -1396,19 +1385,4 @@ func (c *WsConnection) hasAuthentication() bool {
 		}
 	}
 	return false
-}
-
-// getAuthenticatedPubkey returns the first authenticated pubkey on this connection, or empty string
-// getAuthenticatedPubkey returns the first authenticated pubkey on this connection
-// (whose AUTH record has not expired), or empty string.
-func (c *WsConnection) getAuthenticatedPubkey() string {
-	c.authMu.RLock()
-	defer c.authMu.RUnlock()
-	now := time.Now()
-	for pk, expiry := range c.authedPubkeys {
-		if now.Before(expiry) {
-			return pk
-		}
-	}
-	return ""
 }

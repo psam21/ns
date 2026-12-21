@@ -1,0 +1,11 @@
+{
+  "name": "ns-loopback-wss",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "playwright test live.spec.js --workers=1 --retries=0 --reporter=list" },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "nostr-tools": "2.26.1"
+  }
+}

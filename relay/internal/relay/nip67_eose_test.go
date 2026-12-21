@@ -128,7 +128,7 @@ func TestEOSEWireHintsMatchSubscriptionState(t *testing.T) {
 				conn.authedPubkeys["deadbeef"] = time.Now().Add(AuthTTL)
 			}
 
-			go conn.sendEOSE(tt.subID, conn.eoseHintsFor(tt.filter)...)
+			go conn.sendEOSE(conn.eventCtx, tt.subID, conn.eoseHintsFor(tt.filter)...)
 
 			hints := eoseHints(t, client, tt.subID)
 			if got := containsHint(hints, nips.EOSEHintAuth); got != tt.wantAuth {
