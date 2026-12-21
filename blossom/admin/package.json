@@ -14,20 +14,20 @@
     "dayjs": "^1.11.23",
     "mime-types": "^3.0.2",
     "nanoid": "^6.0.2",
-    "ra-data-simple-rest": "^5.15.8",
+    "ra-data-simple-rest": "^5.15.9",
     "react": "^19.3.1",
-    "react-admin": "^5.15.8",
+    "react-admin": "^5.15.9",
     "react-dom": "^19.3.1",
     "react-query": "^3.39.3"
   },
   "devDependencies": {
     "@types/mime-types": "^3.0.1",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "prettier": "^3.10.2",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
   },
   "pnpm": {
     "overrides": {
