@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 )
 
-func (c *WsConnection) handleRequest(ctx context.Context, arr []interface{}) {
+func (c *WsConnection) handleRequest(_ context.Context, arr []interface{}) {
 	// Log the start of request processing
 	logger.Debug("Processing REQ command",
 		zap.String("client", c.RemoteAddr()))
@@ -40,29 +40,16 @@ func (c *WsConnection) handleRequest(ctx context.Context, arr []interface{}) {
 		return
 	}
 
-	// Remove existing subscription if present
-	if c.hasSubscription(subID) {
-		logger.Debug("Replacing existing subscription",
-			zap.String("sub_id", subID),
-			zap.String("client", c.RemoteAddr()))
+	// A rejected replacement must not leave the old stream running under
+	// an ID the relay just told the client was closed.
+	reject := func(reason string) {
 		c.removeSubscription(subID)
+		c.sendClosed(subID, reason)
 	}
-
-	// Parse the filter with support for #tag syntax
-	var f nostr.Filter
-	if len(arr) >= 3 {
-		filter, err := parseFilterFromRaw(arr[2])
-		if err != nil {
-			logger.Warn("Failed to parse filter",
-				zap.String("sub_id", subID),
-				zap.Error(err),
-				zap.String("client", c.RemoteAddr()))
-			c.sendNotice("Invalid filter: " + err.Error())
-			return
-		}
-		f = filter
-	} else {
-		c.sendNotice("REQ command missing filter")
+	f, err := parseFilterFromRaw(arr[2])
+	if err != nil {
+		c.removeSubscription(subID)
+		c.sendNotice("Invalid filter: " + err.Error())
 		return
 	}
 
@@ -81,7 +68,7 @@ func (c *WsConnection) handleRequest(ctx context.Context, arr []interface{}) {
 			zap.String("sub_id", subID),
 			zap.Error(err),
 			zap.String("client", c.RemoteAddr()))
-		c.sendClosed(subID, nips.FormatErrorMessage(nips.ErrorCodeInvalidFilter, err.Error()))
+		reject(nips.FormatErrorMessage(nips.ErrorCodeInvalidFilter, err.Error()))
 		return
 	}
 
@@ -90,7 +77,7 @@ func (c *WsConnection) handleRequest(ctx context.Context, arr []interface{}) {
 		switch {
 		case containsKind(f.Kinds, nips.KindRelayList):
 			if err := nips.ValidateRelayListFilter(f); err != nil {
-				c.sendClosed(subID, nips.FormatErrorMessage(nips.ErrorCodeInvalidFilter, err.Error()))
+				reject(nips.FormatErrorMessage(nips.ErrorCodeInvalidFilter, err.Error()))
 				return
 			}
 		}
@@ -99,71 +86,37 @@ func (c *WsConnection) handleRequest(ctx context.Context, arr []interface{}) {
 	// Validate search if present
 	if f.Search != "" {
 		if err := nips.ValidateSearchFilter(f, nips.DefaultSearchOptions()); err != nil {
-			c.sendClosed(subID, nips.FormatErrorMessage(nips.ErrorCodeInvalidFilter, err.Error()))
+			reject(nips.FormatErrorMessage(nips.ErrorCodeInvalidFilter, err.Error()))
 			return
 		}
 	}
 
-	// NIP-17: Require AUTH for DM and gift-wrap queries to prevent leaking to non-recipients
-	if len(f.Kinds) > 0 {
-		requiresAuth := false
-		for _, k := range f.Kinds {
-			if k == 4 || k == 14 || k == 15 || k == 1059 {
-				requiresAuth = true
-				break
-			}
-		}
-		if requiresAuth && !c.hasAuthentication() {
-			c.sendClosed(subID, "auth-required: this query requires authentication")
+	for _, k := range f.Kinds {
+		if nips.IsAuthGatedKind(k) && !c.hasAuthentication() {
+			reject("auth-required: this query requires authentication")
 			return
 		}
 	}
 
-	// Enforce max subscription cap (finding #2)
-	//
-	// The count is read under the lock. Reading c.subscriptions directly, as
-	// this did, races with Close(), which does
-	// c.subscriptions = make(map[string][]nostr.Filter) under the same mutex
-	// and expects this one to serialize against it. It is a data race, not
-	// just an unsynchronized read, and the cap is advisory so the worst case
-	// is one extra subscription rather than a crash -- but a map read racing
-	// a map replacement is a concurrent map access panic waiting for a load.
-	if c.subscriptionCount() >= constants.MaxSubscriptions {
-		logger.Warn("Subscription cap reached",
-			zap.String("client", c.RemoteAddr()),
-			zap.Int("max", constants.MaxSubscriptions))
+	// Register before starting replay so a publish after EOSE cannot be missed.
+	sub := c.addSubscription(subID, []nostr.Filter{f})
+	if sub == nil {
 		c.sendClosed(subID, "subscription-limit: too many active subscriptions")
 		return
 	}
-
-	// Store subscription.
-	//
-	// addSubscription reports whether subID was already registered, because a
-	// duplicate REQ (NIP-01: a second REQ with the same subscription_id
-	// replaces the first) must not increment the gauge again. Previously every
-	// REQ incremented unconditionally, so a client that reuses one sub_id
-	// inflated active_subscriptions without bound -- and Close() then
-	// decremented by the map size, so the gauge never returned to zero. The
-	// dashboard's "active subscriptions" figure drifted upward for the life of
-	// the process and the leak was invisible because nothing asserted the
-	// gauge against the map.
-	if replaced := c.addSubscription(subID, []nostr.Filter{f}); !replaced {
-		// Update metrics
-		metrics.ActiveSubscriptions.Inc()
-	}
-
-	// Query DB and send events in a goroutine.
-	//
-	// Uses c.eventCtx, the per-connection context, not ctx. ctx here is the
-	// server-wide context threaded down from HandleMessages, which is canceled
-	// only at process shutdown -- so a REQ that arrived moments before the
-	// client disconnected kept its database query running against the
-	// now-dead connection.
-	go c.processSubscription(c.eventCtx, subID, f)
+	go c.processSubscription(sub, f)
 }
 
-// processSubscription handles the database query and sending events to the client
-func (c *WsConnection) processSubscription(ctx context.Context, subID string, f nostr.Filter) {
+// Each REQ owns its replay and queued writes, even when the client reuses an ID.
+type subscription struct {
+	id      string
+	filters []nostr.Filter
+	ctx     context.Context
+	cancel  context.CancelFunc
+}
+
+func (c *WsConnection) processSubscription(sub *subscription, f nostr.Filter) {
+	subID := sub.id
 	defer func() {
 		if r := recover(); r != nil {
 			logger.Error("Recovered from panic in processSubscription",
@@ -172,22 +125,16 @@ func (c *WsConnection) processSubscription(ctx context.Context, subID string, f 
 				zap.String("sub_id", subID))
 		}
 	}()
-	// Bound the database query.
-	//
-	// The timeout context created here used to be discarded -- assigned to
-	// `_` and immediately canceled by the deferred cancel, while the actual
-	// call below used the unbounded ctx. The 30s bound existed on paper and
-	// applied to nothing, so one slow query held a database connection and a
-	// goroutine indefinitely. This is the query side of the same class as the
-	// per-connection context leak: a bound that is written but not threaded
-	// through to the operation it was meant to limit.
-	queryCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	queryCtx, cancel := context.WithTimeout(sub.ctx, 30*time.Second)
 	defer cancel()
 
 	// Query events from the database
 	start := time.Now()
 	events, err := c.QueryEvents(queryCtx, f)
 	duration := time.Since(start)
+	if sub.ctx.Err() != nil {
+		return
+	}
 
 	// Log query performance
 	logger.Debug("Query execution completed",
@@ -202,11 +149,6 @@ func (c *WsConnection) processSubscription(ctx context.Context, subID string, f 
 			zap.Error(err),
 			zap.String("client", c.RemoteAddr()))
 		c.sendNotice(nips.ErrDatabaseError)
-		return
-	}
-
-	// Check if client is still connected before proceeding
-	if c.isClosed.Load() {
 		return
 	}
 
@@ -228,25 +170,13 @@ func (c *WsConnection) processSubscription(ctx context.Context, subID string, f 
 	// Send events to the client
 	sentCount := 0
 	for _, evt := range events {
-		// Check again if client is still connected
-		if c.isClosed.Load() {
+		if sub.ctx.Err() != nil {
 			return
 		}
-
-		// For DMs and gift wrap, only send events the authenticated user is party to
-		if evt.Kind == 4 || evt.Kind == 14 || evt.Kind == 15 || evt.Kind == 1059 {
-			authedPK := c.getAuthenticatedPubkey()
-			if authedPK == "" {
-				continue // Not authenticated, skip
-			}
-			// Check if the authed user is the author or a recipient
-			if evt.PubKey != authedPK && !eventHasPTag(&evt, authedPK) {
-				continue // Not their event, skip
-			}
+		if !c.canReadEvent(&evt) {
+			continue
 		}
-
-		// Send the event
-		c.SendEvent(subID, &evt)
+		c.sendFrame(sub.ctx, "EVENT", subID, &evt)
 		sentCount++
 	}
 
@@ -267,45 +197,26 @@ func (c *WsConnection) processSubscription(ctx context.Context, subID string, f 
 	// may not read yet". A filter that explicitly names a gated kind never gets
 	// here -- it is rejected with CLOSED auth-required above -- so this only fires
 	// for filters that can match gated events without naming them.
-	if !c.isClosed.Load() {
-		c.sendEOSE(subID, c.eoseHintsFor(f)...)
+	if sub.ctx.Err() == nil {
+		c.sendEOSE(sub.ctx, subID, c.eoseHintsFor(f)...)
 	}
 }
 
-// isAuthorizedForDM checks if a client should receive a DM
-func isAuthorizedForDM(evt *nostr.Event, filters []nostr.Filter) bool {
-	// Skip authorization for non-DM events
-	// Note: Gift wrap events (1059) are excluded as they handle access control via encryption
-	if evt.Kind != 4 && evt.Kind != 14 && evt.Kind != 15 {
+// A broad filter can match private events. Authorize the event itself at
+// delivery time, for both stored results and live broadcasts.
+func (c *WsConnection) canReadEvent(evt *nostr.Event) bool {
+	if nips.IsExpired(*evt) {
+		return false
+	}
+	if !nips.IsAuthGatedKind(evt.Kind) {
 		return true
 	}
-
-	// Extract DM recipients from event tags
-	recipients := make(map[string]bool)
-	for _, tag := range evt.Tags {
-		if len(tag) >= 2 && tag[0] == "p" {
-			recipients[tag[1]] = true
-		}
-	}
-	// Sender can see their own DMs
-	recipients[evt.PubKey] = true
-
-	// Check if any filter authorizes the client to see this DM
-	for _, filter := range filters {
-		// If filter explicitly includes the event's author
-		for _, author := range filter.Authors {
-			if author == evt.PubKey {
-				return true
-			}
-		}
-
-		// If filter explicitly includes the client's pubkey as a recipient
-		if pTags, ok := filter.Tags["p"]; ok {
-			for _, pubkey := range pTags {
-				if recipients[pubkey] {
-					return true
-				}
-			}
+	c.authMu.RLock()
+	defer c.authMu.RUnlock()
+	now := time.Now()
+	for pk, expiry := range c.authedPubkeys {
+		if now.Before(expiry) && (pk == evt.PubKey || eventHasPTag(evt, pk)) {
+			return true
 		}
 	}
 	return false
@@ -343,31 +254,11 @@ func (c *WsConnection) handleClose(arr []interface{}) {
 		return
 	}
 
-	// Check if subscription exists before attempting to close
-	if !c.hasSubscription(subID) {
-		logger.Debug("Attempted to close non-existent subscription",
-			zap.String("sub_id", subID),
-			zap.String("client", c.RemoteAddr()))
+	if !c.removeSubscription(subID) {
 		c.sendClosed(subID, "subscription not found")
 		return
 	}
-
-	// Log subscription closure
-	logger.Debug("Closing subscription",
-		zap.String("sub_id", subID),
-		zap.String("client", c.RemoteAddr()))
-
-	// Remove subscription and send confirmation
-	c.removeSubscription(subID)
 	c.sendClosed(subID, "subscription closed")
-
-	// Update metrics
-	metrics.ActiveSubscriptions.Dec()
-
-	// Log successful closure
-	logger.Debug("Subscription successfully closed",
-		zap.String("sub_id", subID),
-		zap.String("client", c.RemoteAddr()))
 }
 
 // handleCountRequest processes COUNT commands for NIP-45
@@ -424,49 +315,51 @@ func (c *WsConnection) handleCountRequest(ctx context.Context, arr []interface{}
 	}()
 }
 
-// Subscription management helpers
-func (c *WsConnection) hasSubscription(subID string) bool {
-	c.subMu.RLock()
-	defer c.subMu.RUnlock()
-	_, ok := c.subscriptions[subID]
-	return ok
-}
-
-// addSubscription registers filters under subID and reports whether subID was
-// already registered, so callers can keep the ActiveSubscriptions gauge in
-// step with the map.
-func (c *WsConnection) addSubscription(subID string, filters []nostr.Filter) bool {
+// Wire REQ and the exported API share a single registration path. The
+// dispatcher has one client per connection, regardless of subscription count.
+func (c *WsConnection) addSubscription(subID string, filters []nostr.Filter) *subscription {
 	c.subMu.Lock()
 	defer c.subMu.Unlock()
-	_, replaced := c.subscriptions[subID]
-	c.subscriptions[subID] = filters
-	return replaced
+	if c.isClosed.Load() {
+		return nil
+	}
+	if old := c.subscriptions[subID]; old != nil {
+		old.cancel()
+	} else {
+		if len(c.subscriptions) >= constants.MaxSubscriptions {
+			return nil
+		}
+		if len(c.subscriptions) == 0 {
+			c.subscribeDispatcher()
+		}
+		metrics.IncrementActiveSubscriptions()
+	}
+	ctx, cancel := context.WithCancel(c.eventCtx)
+	sub := &subscription{id: subID, filters: filters, ctx: ctx, cancel: cancel}
+	c.subscriptions[subID] = sub
+	return sub
 }
 
-// subscriptionCount returns the number of registered subscriptions.
-//
-// Exists so callers can enforce MaxSubscriptions under the lock rather than
-// reading the map directly.
 func (c *WsConnection) subscriptionCount() int {
 	c.subMu.RLock()
 	defer c.subMu.RUnlock()
 	return len(c.subscriptions)
 }
 
-func (c *WsConnection) removeSubscription(subID string) {
+func (c *WsConnection) removeSubscription(subID string) bool {
 	c.subMu.Lock()
 	defer c.subMu.Unlock()
-	delete(c.subscriptions, subID)
-}
-
-func (c *WsConnection) getSubscriptionFilters(subID string) []nostr.Filter {
-	c.subMu.RLock()
-	defer c.subMu.RUnlock()
-	filters, ok := c.subscriptions[subID]
-	if !ok {
-		return nil
+	sub := c.subscriptions[subID]
+	if sub == nil {
+		return false
 	}
-	return filters
+	sub.cancel()
+	delete(c.subscriptions, subID)
+	metrics.DecrementActiveSubscriptions()
+	if len(c.subscriptions) == 0 {
+		c.unsubscribeDispatcher()
+	}
+	return true
 }
 
 // GetSubscriptions returns all active subscriptions
@@ -477,20 +370,19 @@ func (c *WsConnection) GetSubscriptions() map[string][]nostr.Filter {
 	// Create a copy to avoid concurrent access issues
 	cp := make(map[string][]nostr.Filter, len(c.subscriptions))
 	for k, v := range c.subscriptions {
-		cp[k] = v
+		cp[k] = v.filters
 	}
 	return cp
 }
 
 // SendEvent sends a Nostr event to the client for a specific subscription
 func (c *WsConnection) SendEvent(subID string, evt *nostr.Event) {
-	// Check if subscription exists
-	if !c.HasSubscription(subID) {
-		return
+	c.subMu.RLock()
+	sub := c.subscriptions[subID]
+	c.subMu.RUnlock()
+	if sub != nil && c.canReadEvent(evt) {
+		c.sendFrame(sub.ctx, "EVENT", subID, evt)
 	}
-
-	// Send the event
-	c.sendMessage("EVENT", subID, evt)
 }
 
 // containsKind checks if a slice of kinds contains a specific kind

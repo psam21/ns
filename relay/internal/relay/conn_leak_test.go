@@ -11,7 +11,6 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	nostr "github.com/nbd-wtf/go-nostr"
 	"github.com/psam21/ns/relay/internal/config"
 	"github.com/psam21/ns/relay/internal/domain"
 	"github.com/psam21/ns/relay/internal/storage"
@@ -208,7 +207,7 @@ func newTestConnection(t *testing.T, parent context.Context) (*WsConnection, *we
 		maxLifetime:      24 * time.Hour,
 		startTime:        time.Now(),
 		lastActivity:     time.Now(),
-		subscriptions:    make(map[string][]nostr.Filter),
+		subscriptions:    make(map[string]*subscription),
 		pingTicker:       time.NewTicker(15 * time.Second),
 		backpressureChan: make(chan struct{}, 100),
 		clientID:         generateClientID(),
