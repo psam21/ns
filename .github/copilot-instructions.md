@@ -102,6 +102,80 @@ node --check web/static/script.js
 ./web/static/test/run_dashboard_e2e.sh   # dashboard E2E suite (issue #131)
 ```
 
+### TLDR Town thoughts and replies (ref psam21/tldr-town#10)
+
+The relay accepts standalone kind 2104 thoughts and direct kind 1111 replies.
+Both require a valid signature and nonblank content of at most 210 Unicode
+grapheme clusters. Links and email addresses are excluded. A thought can
+mention up to three distinct pubkeys and disable replies. The reply's root
+and parent tags must identify the same visible, accepted, reply-enabled
+thought and its author. A reply to a reply is ineligible. Other NIP-22
+comments retain the general relay path.
+
+#### Publishing and recovery
+
+- Match the four-element NIP-20 `OK` to the exact signed event ID. The relay
+  confirms PostgreSQL persistence before returning success for TLDR events
+  and **all kind 5 deletion requests**. It allows three seconds for a write
+  and one extra second to confirm an uncertain outcome.
+- If the connection drops before the ACK, keep the signed event. Reconnect,
+  query by ID and retry that identical event as needed. An accepted retry
+  keeps the original acceptance time and does not notify subscribers again.
+  A full live buffer can drop a notification, so reconcile with a fresh REQ.
+- PostgreSQL records `events.admitted_at` at insert after taking the event
+  locks. An author's signed `created_at` still controls ordering. The server
+  timestamp stays internal. The WebSocket ACK has no additional field.
+  Streak credit needs a separately agreed read mechanism in
+  psam21/tldr-town#3 and #32.
+- A kind 5 request for an event ID preserves the target ID, author and
+  original admission time in `event_deletions` in the transaction that
+  removes the owned row and saves the deletion request. An owner may retry.
+  Replaying a removed TLDR event fails even after the deletion request is
+  itself deleted. A reply committed before removal of its parent may remain
+  stored. Later replies to that parent fail.
+
+#### First upgrade and rollback
+
+1. Check the backup and the database role's ability to alter the events table
+   and create tables. Stop other writers before restarting the single relay
+   service. Old writers queue deletions without recording the deletion history.
+2. On first startup the relay adds the nullable column and creates
+   `event_deletions` and `relay_schema_migrations`. No manual SQL is needed.
+   A PostgreSQL advisory lock serializes the one-time scan of existing kind 5
+   event references. Only valid ID references are copied. Historical admission
+   times stay unknown. Startup leaves existing events in place.
+3. Check the first startup log for `Applied TLDR deletion tombstone migration`
+   and confirm readiness before allowing writes. The duration depends on the
+   database. The deployment script rolls back if its readiness check fails.
+4. If rollback is required, stop the new writer before restoring the previous
+   binary. Retain the column and both tables. Keep TLDR publishing paused.
+   The old binary lacks the new persistence guarantees. Reconcile any deletion
+   activity during rollback before reopening TLDR writes because a completed
+   migration does not repeat its historical scan.
+
+#### Verification
+
+Run the storage and relay tests from `relay/` with `TLDR_TEST_DATABASE_URL`
+pointing to a disposable local PostgreSQL instance. Tests create and clean
+individual schemas.
+
+```bash
+set -euo pipefail
+mkdir -p ../.tmp
+go test -race -tags=integration ./internal/relay ./internal/storage -count=1 \
+  2>&1 | tee ../.tmp/tldr-postgres.log
+```
+
+CI uses PostgreSQL 16. The integration suite checks commit ordering,
+ownership, competing replies and deletions, restart locks and the one-time
+migration. The synthetic 100,000-reference test does not predict production
+startup time. Local text vectors are regression cases only.
+
+Run `NS_TEST_TLDR=1 npm test` in `relay/tests/wss` with the loopback TLS
+configuration in that directory's README. Verify signed event IDs,
+live delivery, reconnect, privacy, deletion and retry behavior. A client
+can observe these outcomes but cannot establish database commit ordering.
+
 The `gofmt` check is a CI gate (`fmt` job). 25 Go files had drifted out of
 compliance invisibly, which means a real formatting error in a new change
 cannot be told apart from existing noise.

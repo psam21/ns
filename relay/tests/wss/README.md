@@ -20,4 +20,7 @@ Both modes subscribe by the exact signed reply ID and kind 1111, wait for
 EOSE, then publish on another socket. Both the publisher's OK and the
 subscriber's matching EVENT must arrive within three seconds. The live test
 never issues a readback. Separate tests cover reconnect replay, NIP-59
-privacy, same-ID replacement, CLOSE and live-only filters.
+privacy, same-ID replacement, CLOSE and live-only filters. The TLDR run also
+checks that retries of a signed thought and its deletion produce a single
+live notification each, that a different author cannot delete the thought,
+and that a fresh connection cannot replay it after deletion.

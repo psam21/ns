@@ -54,10 +54,10 @@ async function connect() {
   };
 }
 
-function sign(kind, content, tags = []) {
+function sign(kind, content, tags = [], key = generateSecretKey()) {
   const event = finalizeEvent({
     kind, content, tags, created_at: Math.floor(Date.now() / 1000),
-  }, generateSecretKey());
+  }, key);
   return JSON.parse(JSON.stringify(event));
 }
 
@@ -162,3 +162,38 @@ test('replacing and closing the last REQ allow a new live-only subscription', as
   await publish(writer, last);
   expect(await reader.receive('EVENT', 'again')).toEqual(['EVENT', 'again', last]);
 });
+
+if (rootKind === 2104) {
+  test('retries acknowledge the same thought and deletion without duplicating notifications', async () => {
+    const author = generateSecretKey();
+    const thought = sign(2104, 'A thought to delete', [], author);
+    const tags = [['e', thought.id], ['k', '2104']];
+    const deletion = sign(5, '', tags, author);
+    const marker = sign(2104, 'End of sequence');
+    const writer = await connect();
+    const reader = await connect();
+    reader.send('REQ', 'changes', { ids: [thought.id, deletion.id, marker.id], limit: 0 });
+    await reader.receive('EOSE', 'changes');
+
+    await publish(writer, thought);
+    expect(await reader.receive('EVENT', 'changes')).toEqual(['EVENT', 'changes', thought]);
+    await publish(writer, thought);
+    const stranger = sign(5, '', tags);
+    writer.send('EVENT', stranger);
+    expect((await writer.receive('OK', stranger.id))[2]).toBe(false);
+
+    await publish(writer, deletion);
+    expect(await reader.receive('EVENT', 'changes')).toEqual(['EVENT', 'changes', deletion]);
+    await publish(writer, deletion);
+    await publish(writer, marker);
+    expect(await reader.receive('EVENT', 'changes')).toEqual(['EVENT', 'changes', marker]);
+
+    const reconnect = await connect();
+    reconnect.send('EVENT', thought);
+    expect(await reconnect.receive('OK', thought.id)).toEqual([
+      'OK', thought.id, false, expect.stringMatching(/^blocked:/),
+    ]);
+    reconnect.send('REQ', 'removed', { ids: [thought.id] });
+    await reconnect.receive('EOSE', 'removed');
+  });
+}
